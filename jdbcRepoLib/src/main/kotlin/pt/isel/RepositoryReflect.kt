@@ -1,6 +1,7 @@
 package pt.isel
 
 import java.sql.Connection
+import java.sql.ResultSet
 import kotlin.reflect.KClass
 import kotlin.reflect.KProperty
 import kotlin.reflect.full.findAnnotation
@@ -28,8 +29,7 @@ class RepositoryReflect<K : Any, T : Any>(
                     val properties =
                         domainKlass.memberProperties.associate { property ->
                             val columnName = getColumnName(property)
-                            val value =
-                                resultSet.getObject(columnName) // Talvez fazer o que o stor tem na função mapRowToChannel do ficheiro ChannelRepositoryJdbc
+                            val value = mapColumnValue(resultSet, property, columnName)// Talvez fazer o que o stor tem na função mapRowToChannel do ficheiro ChannelRepositoryJdbc
                             property.name to value
                         }
                     // check if all the constructor parameters match
@@ -69,5 +69,15 @@ class RepositoryReflect<K : Any, T : Any>(
 
         val column = param.findAnnotation<Column>()
         return column?.name ?: property.name
+    }
+
+    private fun mapColumnValue(resultSet: ResultSet, property: KProperty<*>, columnName: String): Any? {
+        return when (property.returnType.classifier) {
+            String::class -> resultSet.getString(columnName)
+            Int::class -> resultSet.getInt(columnName)
+            Long::class -> resultSet.getLong(columnName)
+            Boolean::class -> resultSet.getBoolean(columnName)
+            else -> null
+        }
     }
 }
