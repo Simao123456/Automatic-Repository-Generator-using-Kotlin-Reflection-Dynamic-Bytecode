@@ -15,6 +15,7 @@ class RepositoryReflect<K : Any, T : Any>(
         val tableName = getTableName() ?: return null
         val pkProperty = getPkProperty() ?: return null
         val pkColumnName = getColumnName(pkProperty) ?: return null
+        //sabe o que chamar
         val sql = "SELECT * FROM $tableName WHERE $pkColumnName = ?"
 
         connection
