@@ -23,7 +23,6 @@ class RepositoryReflect<K : Any, T : Any>(
                 // Aqui so para estabelecer conexao e passar o identificador que queremos no -> target (?)
                 preparedStatement.setObject(1, id)
                 val resultSet = preparedStatement.executeQuery()
-
                 if (resultSet.next()) {
                     return mapFromResultSet(domainKlass, resultSet)
                 }
@@ -40,7 +39,15 @@ class RepositoryReflect<K : Any, T : Any>(
     }
 
     override fun deleteById(id: K) {
-        TODO("Not yet implemented")
+        val tableName = getTableName() ?: throw Exception("Table name not found")
+        val pkProperty = getPkProperty() ?: throw Exception("Primary key property not found")
+        val pkColumnName = getColumnName(pkProperty)
+        val sql = "DELETE FROM $tableName WHERE $pkColumnName = ?"
+
+        connection.prepareStatement(sql).use { stmt ->
+            stmt.setObject(1, id)
+            stmt.executeUpdate()
+        }
     }
 
     private fun getTableName(): String? = domainKlass.findAnnotation<Table>()?.name
@@ -56,11 +63,7 @@ class RepositoryReflect<K : Any, T : Any>(
         return column?.name ?: property.name
     }
 
-    private fun mapColumnToValue(
-        resultSet: ResultSet,
-        property: KProperty<*>,
-        columnName: String,
-    ): Any? {
+    private fun mapColumnToValue(resultSet: ResultSet, property: KProperty<*>,columnName: String,): Any? {
         val type = property.returnType.classifier as? KClass<*> ?: return resultSet.getObject(columnName)
 
         return when {
@@ -75,17 +78,12 @@ class RepositoryReflect<K : Any, T : Any>(
                             columnName,
                         )
                 }
-
             type.isData -> mapFromResultSet(type, resultSet)
-
             else -> resultSet.getObject(columnName)
         }
     }
 
-    private fun <T : Any> mapFromResultSet(
-        type: KClass<T>,
-        resultSet: ResultSet,
-    ): T? {
+    private fun <T : Any> mapFromResultSet(type: KClass<T>, resultSet: ResultSet): T? {
         // set all properties with their values
         val properties =
             type.memberProperties.associate { property ->
