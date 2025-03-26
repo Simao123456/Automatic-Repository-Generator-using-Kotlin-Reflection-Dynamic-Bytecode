@@ -19,28 +19,13 @@ class RepositoryReflect<K : Any, T : Any>(
 
         connection
             .prepareStatement(sql)
-            .use { stmt ->
+            .use { preparedStatement ->
                 // Aqui so para estabelecer conexao e passar o identificador que queremos no -> target (?)
-                stmt.setObject(1, id)
-                val resultSet = stmt.executeQuery()
+                preparedStatement.setObject(1, id)
+                val resultSet = preparedStatement.executeQuery()
 
                 if (resultSet.next()) {
-                    // set all properties with their values
-                    val properties =
-                        domainKlass.memberProperties.associate { property ->
-                            val columnName = getColumnName(property)
-                            val value = mapColumnValue(resultSet, property, columnName)// Talvez fazer o que o stor tem na função mapRowToChannel do ficheiro ChannelRepositoryJdbc
-                            property.name to value
-                        }
-                    // check if all the constructor parameters match
-                    val constructor =
-                        domainKlass.constructors.firstOrNull { constructor ->
-                            constructor.parameters.all { param ->
-                                properties.containsKey(param.name)
-                            }
-                        } ?: return null
-                    val constructorArgs = constructor.parameters.associateWith { param -> properties[param.name] }
-                    return constructor.callBy(constructorArgs)
+                    return mapFromResultSet(domainKlass, resultSet)
                 }
             }
         return null
@@ -71,13 +56,50 @@ class RepositoryReflect<K : Any, T : Any>(
         return column?.name ?: property.name
     }
 
-    private fun mapColumnValue(resultSet: ResultSet, property: KProperty<*>, columnName: String): Any? {
-        return when (property.returnType.classifier) {
-            String::class -> resultSet.getString(columnName)
-            Int::class -> resultSet.getInt(columnName)
-            Long::class -> resultSet.getLong(columnName)
-            Boolean::class -> resultSet.getBoolean(columnName)
-            else -> null
+    private fun mapColumnToValue(
+        resultSet: ResultSet,
+        property: KProperty<*>,
+        columnName: String,
+    ): Any? {
+        val type = property.returnType.classifier as? KClass<*> ?: return resultSet.getObject(columnName)
+
+        return when {
+            type == String::class -> resultSet.getString(columnName)
+            type == Int::class -> resultSet.getInt(columnName)
+            type == Long::class -> resultSet.getLong(columnName)
+            type == Boolean::class -> resultSet.getBoolean(columnName)
+            type.java.isEnum ->
+                type.java.enumConstants.firstOrNull {
+                    (it as Enum<*>).name ==
+                        resultSet.getString(
+                            columnName,
+                        )
+                }
+
+            type.isData -> mapFromResultSet(type, resultSet)
+
+            else -> resultSet.getObject(columnName)
         }
+    }
+
+    private fun <T : Any> mapFromResultSet(
+        type: KClass<T>,
+        resultSet: ResultSet,
+    ): T? {
+        // set all properties with their values
+        val properties =
+            type.memberProperties.associate { property ->
+                val columnName = getColumnName(property)
+                val value = mapColumnToValue(resultSet, property, columnName)
+                property.name to value
+            }
+        // check if all the constructor parameters match
+        val constructor =
+            type.constructors.firstOrNull { ctor ->
+                ctor.parameters.all { param -> properties.containsKey(param.name) }
+            } ?: return null
+
+        val args = constructor.parameters.associateWith { param -> properties[param.name] }
+        return constructor.callBy(args)
     }
 }
