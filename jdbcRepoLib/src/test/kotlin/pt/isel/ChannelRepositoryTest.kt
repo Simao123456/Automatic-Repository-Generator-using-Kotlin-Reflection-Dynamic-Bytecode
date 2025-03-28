@@ -32,7 +32,6 @@ class ChannelRepositoryTest {
     @Test
     fun `retrieve a channel`() {
         val retrieved = repository.getById("General")
-        print(retrieved)
         assertNotNull(retrieved)
     }
 
