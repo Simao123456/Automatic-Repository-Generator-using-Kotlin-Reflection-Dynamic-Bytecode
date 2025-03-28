@@ -6,7 +6,6 @@ import kotlin.reflect.KClass
 import kotlin.reflect.KProperty
 import kotlin.reflect.full.findAnnotation
 import kotlin.reflect.full.memberProperties
-import kotlin.reflect.full.primaryConstructor
 
 class RepositoryReflect<K : Any, T : Any>(
     private val connection: Connection,
@@ -15,7 +14,7 @@ class RepositoryReflect<K : Any, T : Any>(
     override fun getById(id: K): T? {
         val tableName = getTableName() ?: return null
         val pkProperty = getPkProperty() ?: return null
-        val pkColumnName = getColumnName(pkProperty.name, domainKlass)
+        val pkColumnName = getColumnName(pkProperty)
 
         val sql = "SELECT * FROM $tableName WHERE $pkColumnName = ?"
 
@@ -35,13 +34,16 @@ class RepositoryReflect<K : Any, T : Any>(
     }
 
     override fun update(entity: T) {
-        TODO("Not yet implemented")
+        val tableName = getTableName() ?: return
+        val pkProperty = getPkProperty() ?: return
+
+        //  val sql = "UPDATE FROM $tableName WHERE $pkColumnName = ?"
     }
 
     override fun deleteById(id: K) {
         val tableName = getTableName() ?: throw Exception("Table name not found")
         val pkProperty = getPkProperty() ?: throw Exception("Primary key property not found")
-        val pkColumnName = getColumnName(pkProperty.name, domainKlass)
+        val pkColumnName = getColumnName(pkProperty)
         val sql = "DELETE FROM $tableName WHERE $pkColumnName = ?"
 
         connection.prepareStatement(sql).use { stmt ->
@@ -54,19 +56,13 @@ class RepositoryReflect<K : Any, T : Any>(
 
     private fun getPkProperty(): KProperty<*>? = domainKlass.memberProperties.firstOrNull { it.findAnnotation<Pk>() != null }
 
-    private fun getColumnName(
-        name: String?,
-        owner: KClass<*>,
-    ): String {
-        val constructor = owner.primaryConstructor ?: return name ?: ""
-        val param = constructor.parameters.firstOrNull { it.name == name } ?: return name ?: ""
+    private fun getColumnName(property: KProperty<*>): String {
+        val constructor = domainKlass.constructors.firstOrNull() ?: return property.name
 
-        val index = constructor.parameters.indexOf(param)
-        val javaCtor = owner.java.declaredConstructors.firstOrNull() ?: return name ?: ""
-        val javaParam = javaCtor.parameters.getOrNull(index) ?: return name ?: ""
+        val param = constructor.parameters.firstOrNull { it.name == property.name } ?: return property.name
 
-        val column = javaParam.getAnnotation(Column::class.java)
-        return column?.name ?: name ?: ""
+        val column = param.findAnnotation<Column>()
+        return column?.name ?: property.name
     }
 
     private fun mapColumnToValue(
@@ -104,7 +100,7 @@ class RepositoryReflect<K : Any, T : Any>(
         // set all properties with their values
         val properties =
             type.memberProperties.associate { property ->
-                val columnName = getColumnName(property.name, type)
+                val columnName = getColumnName(property)
                 val value = mapColumnToValue(resultSet, property, columnName)
                 property.name to value
             }
