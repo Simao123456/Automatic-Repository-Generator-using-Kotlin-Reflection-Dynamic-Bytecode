@@ -53,8 +53,8 @@ class RepositoryReflect<K : Any, T : Any>(
     }
 
     override fun deleteById(id: K) {
-        val tableName = getTableName() ?: throw Exception("Table name not found")
-        val pkProperty = getPkProperty() ?: throw Exception("Primary key property not found")
+        val tableName = getTableName() ?: return
+        val pkProperty = getPkProperty() ?: return
         val pkColumnName = getColumnName(pkProperty)
         val sql = "DELETE FROM $tableName WHERE $pkColumnName = ?"
 
