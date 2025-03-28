@@ -30,7 +30,19 @@ class RepositoryReflect<K : Any, T : Any>(
     }
 
     override fun getAll(): List<T> {
-        TODO("Not yet implemented")
+        val tableName = getTableName()
+        val sql = "SELECT * FROM $tableName"
+        val list = mutableListOf<T>()
+
+        connection.prepareStatement(sql).use { stmt ->
+            val resultSet = stmt.executeQuery()
+            while (resultSet.next()) {
+                mapFromResultSet(domainKlass, resultSet)?.let{ it->
+                    list.add(it)
+                }
+            }
+        }
+        return list
     }
 
     override fun update(entity: T) {
