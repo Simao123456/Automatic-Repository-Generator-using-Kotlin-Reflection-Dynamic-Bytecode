@@ -7,6 +7,7 @@ import kotlin.reflect.KProperty
 import kotlin.reflect.full.findAnnotation
 import kotlin.reflect.full.memberProperties
 import kotlin.reflect.full.primaryConstructor
+import pt.isel.RepositoryReflect
 
 class RepositoryReflect<K : Any, T : Any>(
     private val connection: Connection,
@@ -17,15 +18,7 @@ class RepositoryReflect<K : Any, T : Any>(
         val pkProperty = getPkProperty() ?: return null
         val pkColumnName = getColumnName(pkProperty.name, domainKlass)
 
-        val joins = buildJoinClauses(domainKlass).joinToString(" ")
-
-        val sql =
-            """
-            SELECT * 
-            FROM $tableName m
-            $joins
-            WHERE m.$pkColumnName = ?
-            """.trimIndent()
+        val sql = "SELECT * FROM $tableName WHERE $pkColumnName = ?"
 
         connection.prepareStatement(sql).use { stmt ->
             stmt.setObject(1, id)
@@ -94,7 +87,12 @@ class RepositoryReflect<K : Any, T : Any>(
                     (it as Enum<*>).name == resultSet.getString(columnName)
                 }
 
-            type.isData -> mapFromResultSet(type, resultSet)
+            type.isData -> {
+                //ir buscar a chave estrangeira
+                val fk = resultSet.getObject(columnName) ?: return null
+                val nestedRepo = RepositoryReflect<Any, T>(connection, type as KClass<T>)
+                nestedRepo.getById(fk)
+            }
             else -> resultSet.getObject(columnName)
         }
     }
@@ -120,26 +118,4 @@ class RepositoryReflect<K : Any, T : Any>(
         return constructor.callBy(args)
     }
 
-    private fun buildJoinClauses(
-        domainKlass: KClass<*>,
-        rootAlias: String = "m",
-    ): List<String> {
-        val joins = mutableListOf<String>()
-        val constructor = domainKlass.primaryConstructor ?: return emptyList()
-
-        for (param in constructor.parameters) {
-            val nestedType = param.type.classifier as? KClass<*> ?: continue
-            if (!nestedType.isData || nestedType.java.isEnum) continue
-
-            val fkColumn = getColumnName(param.name, domainKlass) ?: continue
-            val nestedTable = nestedType.findAnnotation<Table>()?.name ?: continue
-            val pkProp = nestedType.memberProperties.firstOrNull { it.findAnnotation<Pk>() != null } ?: continue
-            val pkColumn = getColumnName(pkProp.name, nestedType)
-
-            val joinAlias = param.name?.firstOrNull()?.toString() ?: continue
-            joins += "JOIN $nestedTable $joinAlias ON $rootAlias.$fkColumn = $joinAlias.$pkColumn"
-        }
-
-        return joins
-    }
 }
