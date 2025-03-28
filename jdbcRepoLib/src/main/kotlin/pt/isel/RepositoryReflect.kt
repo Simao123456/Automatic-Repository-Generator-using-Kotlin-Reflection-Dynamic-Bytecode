@@ -58,15 +58,15 @@ class RepositoryReflect<K : Any, T : Any>(
         name: String?,
         owner: KClass<*>,
     ): String {
-        val constructor = owner.primaryConstructor ?: return name ?: "<unknown>"
-        val param = constructor.parameters.firstOrNull { it.name == name } ?: return name ?: "<unknown>"
+        val constructor = owner.primaryConstructor ?: return name ?: ""
+        val param = constructor.parameters.firstOrNull { it.name == name } ?: return name ?: ""
 
         val index = constructor.parameters.indexOf(param)
-        val javaCtor = owner.java.declaredConstructors.firstOrNull() ?: return name ?: "<unknown>"
-        val javaParam = javaCtor.parameters.getOrNull(index) ?: return name ?: "<unknown>"
+        val javaCtor = owner.java.declaredConstructors.firstOrNull() ?: return name ?: ""
+        val javaParam = javaCtor.parameters.getOrNull(index) ?: return name ?: ""
 
         val column = javaParam.getAnnotation(Column::class.java)
-        return column?.name ?: name ?: "<unknown>"
+        return column?.name ?: name ?: ""
     }
 
     private fun mapColumnToValue(
