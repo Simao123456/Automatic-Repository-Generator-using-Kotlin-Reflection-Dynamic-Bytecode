@@ -2,6 +2,7 @@ package pt.isel
 
 import java.sql.Connection
 import java.sql.ResultSet
+import java.sql.Types
 import kotlin.reflect.KClass
 import kotlin.reflect.KProperty
 import kotlin.reflect.full.findAnnotation
@@ -46,10 +47,32 @@ class RepositoryReflect<K : Any, T : Any>(
     }
 
     override fun update(entity: T) {
-        val tableName = getTableName() ?: return
-        val pkProperty = getPkProperty() ?: return
+        val tableName = getTableName() ?: throw Exception("Table name not found")
+        val pkProperty = getPkProperty() ?: throw Exception("Pk property not found")
+        val pkColumnName = getColumnName(pkProperty)
+        val pkValue = pkProperty.getter.call(entity)
 
-        //  val sql = "UPDATE FROM $tableName WHERE $pkColumnName = ?"
+        val columns = domainKlass.memberProperties
+            .filter { it != pkProperty }
+            .joinToString(", ") { "${getColumnName(it)} = ?" }
+
+        val sql = "UPDATE $tableName SET $columns WHERE $pkColumnName = ?"
+
+        connection.prepareStatement(sql).use { stmt ->
+            var index = 1
+            domainKlass.memberProperties
+                .filter { it != pkProperty }
+                .forEach { property ->
+                    val value = property.getter.call(entity)
+                    if (property.returnType.classifier is KClass<*> && (property.returnType.classifier as KClass<*>).java.isEnum) {
+                        stmt.setObject(index++, (value as Enum<*>).name, Types.OTHER)
+                    } else {
+                        stmt.setObject(index++, value)
+                    }
+                }
+            stmt.setObject(index, pkValue)
+            stmt.executeUpdate()
+        }
     }
 
     override fun deleteById(id: K) {
