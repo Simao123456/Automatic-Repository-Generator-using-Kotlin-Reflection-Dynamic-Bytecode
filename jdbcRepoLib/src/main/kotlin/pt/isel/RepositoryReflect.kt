@@ -134,7 +134,7 @@ class RepositoryReflect<K : Any, T : Any>(
             type.isData -> {
                 // ir buscar a chave estrangeira
                 val fk = resultSet.getObject(columnName) ?: return null
-                val nestedRepo = RepositoryReflect<Any, T>(connection, type as KClass<T>)
+                val nestedRepo = RepositoryReflect<Any, Any>(connection, type as KClass<Any>)
                 nestedRepo.getById(fk)
             }
 
