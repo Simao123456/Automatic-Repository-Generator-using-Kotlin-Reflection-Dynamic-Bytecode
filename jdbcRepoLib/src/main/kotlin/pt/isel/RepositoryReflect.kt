@@ -38,7 +38,7 @@ class RepositoryReflect<K : Any, T : Any>(
         connection.prepareStatement(sql).use { stmt ->
             val resultSet = stmt.executeQuery()
             while (resultSet.next()) {
-                mapFromResultSet(domainKlass, resultSet)?.let{ it->
+                mapFromResultSet(domainKlass, resultSet)?.let { it ->
                     list.add(it)
                 }
             }
@@ -47,14 +47,15 @@ class RepositoryReflect<K : Any, T : Any>(
     }
 
     override fun update(entity: T) {
-        val tableName = getTableName() ?: throw Exception("Table name not found")
-        val pkProperty = getPkProperty() ?: throw Exception("Pk property not found")
+        val tableName = getTableName() ?: return
+        val pkProperty = getPkProperty() ?: return
         val pkColumnName = getColumnName(pkProperty)
         val pkValue = pkProperty.getter.call(entity)
 
-        val columns = domainKlass.memberProperties
-            .filter { it != pkProperty }
-            .joinToString(", ") { "${getColumnName(it)} = ?" }
+        val columns =
+            domainKlass.memberProperties
+                .filter { it != pkProperty }
+                .joinToString(", ") { "${getColumnName(it)} = ?" }
 
         val sql = "UPDATE $tableName SET $columns WHERE $pkColumnName = ?"
 
@@ -64,12 +65,27 @@ class RepositoryReflect<K : Any, T : Any>(
                 .filter { it != pkProperty }
                 .forEach { property ->
                     val value = property.getter.call(entity)
-                    if (property.returnType.classifier is KClass<*> && (property.returnType.classifier as KClass<*>).java.isEnum) {
-                        stmt.setObject(index++, (value as Enum<*>).name, Types.OTHER)
-                    } else {
-                        stmt.setObject(index++, value)
+                    val type = property.returnType.classifier
+                    when {
+                        type == null -> return
+                        type is KClass<*> && type.java.isEnum ->
+                            stmt.setObject(
+                                index++,
+                                (value as Enum<*>).name,
+                                Types.OTHER,
+                            )
+
+                        type is KClass<*> && type.isData -> {
+                            val nestedType =
+                                type.memberProperties.firstOrNull { it.findAnnotation<Pk>() != null }
+                                    ?: return
+                            stmt.setObject(index++, nestedType.getter.call(value))
+                        }
+
+                        else -> stmt.setObject(index++, value)
                     }
                 }
+
             stmt.setObject(index, pkValue)
             stmt.executeUpdate()
         }
