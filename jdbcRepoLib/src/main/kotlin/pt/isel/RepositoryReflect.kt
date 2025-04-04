@@ -14,7 +14,7 @@ class RepositoryReflect<K : Any, T : Any>(
 ) : Repository<K, T> {
     override fun getById(id: K): T? {
         val tableName = getTableName() ?: return null
-        val pkProperty = getPkProperty() ?: return null
+        val pkProperty = getPkProperty(domainKlass) ?: return null
         val pkColumnName = getColumnName(pkProperty)
 
         val sql = "SELECT * FROM $tableName WHERE $pkColumnName = ?"
@@ -48,7 +48,7 @@ class RepositoryReflect<K : Any, T : Any>(
 
     override fun update(entity: T) {
         val tableName = getTableName() ?: return
-        val pkProperty = getPkProperty() ?: return
+        val pkProperty = getPkProperty(domainKlass) ?: return
         val pkColumnName = getColumnName(pkProperty)
         val pkValue = pkProperty.getter.call(entity)
 
@@ -76,9 +76,7 @@ class RepositoryReflect<K : Any, T : Any>(
                             )
 
                         type is KClass<*> && type.isData -> {
-                            val nestedType =
-                                type.memberProperties.firstOrNull { it.findAnnotation<Pk>() != null }
-                                    ?: return
+                            val nestedType = getPkProperty(type) ?: return
                             stmt.setObject(index++, nestedType.getter.call(value))
                         }
 
@@ -93,7 +91,7 @@ class RepositoryReflect<K : Any, T : Any>(
 
     override fun deleteById(id: K) {
         val tableName = getTableName() ?: return
-        val pkProperty = getPkProperty() ?: return
+        val pkProperty = getPkProperty(domainKlass) ?: return
         val pkColumnName = getColumnName(pkProperty)
         val sql = "DELETE FROM $tableName WHERE $pkColumnName = ?"
 
@@ -105,7 +103,7 @@ class RepositoryReflect<K : Any, T : Any>(
 
     private fun getTableName(): String? = domainKlass.findAnnotation<Table>()?.name
 
-    private fun getPkProperty(): KProperty<*>? = domainKlass.memberProperties.firstOrNull { it.findAnnotation<Pk>() != null }
+    private fun getPkProperty(type: KClass<*>): KProperty<*>? = type.memberProperties.firstOrNull { it.findAnnotation<Pk>() != null }
 
     private fun getColumnName(property: KProperty<*>): String {
         val constructor = domainKlass.constructors.firstOrNull() ?: return property.name
