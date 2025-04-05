@@ -12,6 +12,10 @@ class RepositoryReflect<K : Any, T : Any>(
     private val connection: Connection,
     private val domainKlass: KClass<T>,
 ) : Repository<K, T> {
+    private val nestedRepoCache = mutableMapOf<KClass<*>, Repository<Any, Any>>()
+    private val propertyCache = domainKlass.memberProperties
+    private val constructorCache = domainKlass.constructors
+
     override fun getById(id: K): T? {
         val tableName = getTableName() ?: return null
         val pkProperty = getPkProperty(domainKlass) ?: return null
@@ -53,7 +57,7 @@ class RepositoryReflect<K : Any, T : Any>(
         val pkValue = pkProperty.getter.call(entity)
 
         val columns =
-            domainKlass.memberProperties
+            propertyCache
                 .filter { it != pkProperty }
                 .joinToString(", ") { "${getColumnName(it)} = ?" }
 
@@ -61,7 +65,7 @@ class RepositoryReflect<K : Any, T : Any>(
 
         connection.prepareStatement(sql).use { stmt ->
             var index = 1
-            domainKlass.memberProperties
+            propertyCache
                 .filter { it != pkProperty }
                 .forEach { property ->
                     val value = property.getter.call(entity)
@@ -83,7 +87,6 @@ class RepositoryReflect<K : Any, T : Any>(
                         else -> stmt.setObject(index++, value)
                     }
                 }
-
             stmt.setObject(index, pkValue)
             stmt.executeUpdate()
         }
@@ -106,10 +109,8 @@ class RepositoryReflect<K : Any, T : Any>(
     private fun getPkProperty(type: KClass<*>): KProperty<*>? = type.memberProperties.firstOrNull { it.findAnnotation<Pk>() != null }
 
     private fun getColumnName(property: KProperty<*>): String {
-        val constructor = domainKlass.constructors.firstOrNull() ?: return property.name
-
+        val constructor = constructorCache.firstOrNull() ?: return property.name
         val param = constructor.parameters.firstOrNull { it.name == property.name } ?: return property.name
-
         val column = param.findAnnotation<Column>()
         return column?.name ?: property.name
     }
@@ -132,9 +133,11 @@ class RepositoryReflect<K : Any, T : Any>(
                 }
 
             type.isData -> {
-                // ir buscar a chave estrangeira
                 val fk = resultSet.getObject(columnName) ?: return null
-                val nestedRepo = RepositoryReflect<Any, Any>(connection, type as KClass<Any>)
+                val nestedRepo =
+                    nestedRepoCache.getOrPut(type) {
+                        RepositoryReflect(connection, type as KClass<Any>)
+                    }
                 nestedRepo.getById(fk)
             }
 
@@ -146,20 +149,23 @@ class RepositoryReflect<K : Any, T : Any>(
         type: KClass<T>,
         resultSet: ResultSet,
     ): T? {
-        // set all properties with their values
         val properties =
-            type.memberProperties.associate { property ->
+            propertyCache.associate { property ->
                 val columnName = getColumnName(property)
                 val value = mapColumnToValue(resultSet, property, columnName)
                 property.name to value
             }
-
         val constructor =
             type.constructors.firstOrNull { ctor ->
                 ctor.parameters.all { param -> properties.containsKey(param.name) }
             } ?: return null
 
         val args = constructor.parameters.associateWith { param -> properties[param.name] }
-        return constructor.callBy(args)
+
+        return if (args.size == constructor.parameters.size) {
+            constructor.call(*constructor.parameters.map { args[it] }.toTypedArray())
+        } else {
+            constructor.callBy(args)
+        }
     }
 }
