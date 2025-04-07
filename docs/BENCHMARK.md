@@ -99,7 +99,76 @@ Com base na análise anterior, optámos por otimizar **de acordo com o impacto e
 
 ---
 
+## 🧪 Modelo de Domínio para Testes
+
+Criamos um modelo de domínio focado num sistema de gestão de eventos musicais para criarmos testes unitários especificos.
+Este modelo inclui três entidades principais com associações entre elas e utiliza dois tipos enum para representar características
+específicas do domínio.
+
+### 📦 1. Entidades
+
+`Event`
+
+**Representa um evento musical que:**
+
+- Tem um id, name e location
+
+- Está associado a uma playlist (playlist_id) 
+
+- Destaca uma música específica (music_id)
+
+`Music`
+
+**Define uma música individual com:**
+
+- id, title, artist 
+
+- Um género musical representado pelo enum MusicGenre 
+
+`Playlist`
+
+**Representa uma coleção de músicas, com:**
+
+- id, name 
+
+- Um nível de visibilidade, definido pelo enum PlaylistVisibility 
+
+
+### 🧩 2. Enum types
+
+`MusicGenre`
+
+**Enum para definirmos géneros musicais :**
+
+- POP
+
+- ROCK
+
+`PlaylistVisibility`
+
+**Enum que indica a visibilidade da playlist:**
+
+- PUBLIC  
+
+- PRIVATE  
+
+### 🔗 3. Associações
+
+`Event → Playlist:` Relação muitos-para-um, onde cada evento referencia uma playlist específica.
+
+`Event → Music:` Relação muitos-para-um, onde cada evento destaca uma música específica.
+
+**Estas associações são mapeadas com as anotações `@Column`, permitindo testar:**
+
+- Resolução de dependências entre as entidades;
+
+- Integridade referencial;
+
+- Carregamento correto de enums e objetos relacionados.
+
+
 ## 📌 Conclusão
+
 
 O `RepositoryReflect` aproxima-se de forma surpreendente do desempenho da implementação manual com JDBC, considerando a complexidade introduzida pela reflexão.
 
