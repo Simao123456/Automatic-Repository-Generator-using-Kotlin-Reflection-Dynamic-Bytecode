@@ -2,20 +2,24 @@ package pt.isel
 
 import java.sql.Connection
 import java.sql.ResultSet
+import java.sql.Types
 import kotlin.reflect.KClass
 import kotlin.reflect.KProperty
 import kotlin.reflect.full.findAnnotation
 import kotlin.reflect.full.memberProperties
-import kotlin.reflect.full.primaryConstructor
 
 class RepositoryReflect<K : Any, T : Any>(
     private val connection: Connection,
     private val domainKlass: KClass<T>,
 ) : Repository<K, T> {
+    private val nestedRepoCache = mutableMapOf<KClass<*>, Repository<Any, Any>>()
+    private val propertyCache = domainKlass.memberProperties
+    private val constructorCache = domainKlass.constructors
+
     override fun getById(id: K): T? {
         val tableName = getTableName() ?: return null
-        val pkProperty = getPkProperty() ?: return null
-        val pkColumnName = getColumnName(pkProperty.name, domainKlass)
+        val pkProperty = getPkProperty(domainKlass) ?: return null
+        val pkColumnName = getColumnName(pkProperty)
 
         val sql = "SELECT * FROM $tableName WHERE $pkColumnName = ?"
 
@@ -31,17 +35,67 @@ class RepositoryReflect<K : Any, T : Any>(
     }
 
     override fun getAll(): List<T> {
-        TODO("Not yet implemented")
+        val tableName = getTableName()
+        val sql = "SELECT * FROM $tableName"
+        val list = mutableListOf<T>()
+
+        connection.prepareStatement(sql).use { stmt ->
+            val resultSet = stmt.executeQuery()
+            while (resultSet.next()) {
+                mapFromResultSet(domainKlass, resultSet)?.let { it ->
+                    list.add(it)
+                }
+            }
+        }
+        return list
     }
 
     override fun update(entity: T) {
-        TODO("Not yet implemented")
+        val tableName = getTableName() ?: return
+        val pkProperty = getPkProperty(domainKlass) ?: return
+        val pkColumnName = getColumnName(pkProperty)
+        val pkValue = pkProperty.getter.call(entity)
+
+        val columns =
+            propertyCache
+                .filter { it != pkProperty }
+                .joinToString(", ") { "${getColumnName(it)} = ?" }
+
+        val sql = "UPDATE $tableName SET $columns WHERE $pkColumnName = ?"
+
+        connection.prepareStatement(sql).use { stmt ->
+            var index = 1
+            propertyCache
+                .filter { it != pkProperty }
+                .forEach { property ->
+                    val value = property.getter.call(entity)
+                    val type = property.returnType.classifier
+                    when {
+                        type == null -> return
+                        type is KClass<*> && type.java.isEnum ->
+                            stmt.setObject(
+                                index++,
+                                (value as Enum<*>).name,
+                                Types.OTHER,
+                            )
+
+                        type is KClass<*> && type.isData -> {
+                            val nestedType = getPkProperty(type) ?: return
+                            stmt.setObject(index++, nestedType.getter.call(value))
+                        }
+
+                        else -> stmt.setObject(index++, value)
+                    }
+                }
+            stmt.setObject(index, pkValue)
+            stmt.executeUpdate()
+        }
     }
 
     override fun deleteById(id: K) {
-        val tableName = getTableName() ?: throw Exception("Table name not found")
-        val pkProperty = getPkProperty() ?: throw Exception("Primary key property not found")
-        val pkColumnName = getColumnName(pkProperty.name, domainKlass)
+        val tableName = getTableName() ?: return
+        val pkProperty = getPkProperty(domainKlass) ?: return
+        val pkColumnName = getColumnName(pkProperty)
         val sql = "DELETE FROM $tableName WHERE $pkColumnName = ?"
 
         connection.prepareStatement(sql).use { stmt ->
@@ -52,21 +106,13 @@ class RepositoryReflect<K : Any, T : Any>(
 
     private fun getTableName(): String? = domainKlass.findAnnotation<Table>()?.name
 
-    private fun getPkProperty(): KProperty<*>? = domainKlass.memberProperties.firstOrNull { it.findAnnotation<Pk>() != null }
+    private fun getPkProperty(type: KClass<*>): KProperty<*>? = type.memberProperties.firstOrNull { it.findAnnotation<Pk>() != null }
 
-    private fun getColumnName(
-        name: String?,
-        owner: KClass<*>,
-    ): String {
-        val constructor = owner.primaryConstructor ?: return name ?: ""
-        val param = constructor.parameters.firstOrNull { it.name == name } ?: return name ?: ""
-
-        val index = constructor.parameters.indexOf(param)
-        val javaCtor = owner.java.declaredConstructors.firstOrNull() ?: return name ?: ""
-        val javaParam = javaCtor.parameters.getOrNull(index) ?: return name ?: ""
-
-        val column = javaParam.getAnnotation(Column::class.java)
-        return column?.name ?: name ?: ""
+    private fun getColumnName(property: KProperty<*>): String {
+        val constructor = constructorCache.firstOrNull() ?: return property.name
+        val param = constructor.parameters.firstOrNull { it.name == property.name } ?: return property.name
+        val column = param.findAnnotation<Column>()
+        return column?.name ?: property.name
     }
 
     private fun mapColumnToValue(
@@ -87,9 +133,11 @@ class RepositoryReflect<K : Any, T : Any>(
                 }
 
             type.isData -> {
-                // ir buscar a chave estrangeira
                 val fk = resultSet.getObject(columnName) ?: return null
-                val nestedRepo = RepositoryReflect<Any, T>(connection, type as KClass<T>)
+                val nestedRepo =
+                    nestedRepoCache.getOrPut(type) {
+                        RepositoryReflect(connection, type as KClass<Any>)
+                    }
                 nestedRepo.getById(fk)
             }
 
@@ -101,20 +149,24 @@ class RepositoryReflect<K : Any, T : Any>(
         type: KClass<T>,
         resultSet: ResultSet,
     ): T? {
-        // set all properties with their values
         val properties =
-            type.memberProperties.associate { property ->
-                val columnName = getColumnName(property.name, type)
+            propertyCache.associate { property ->
+                val columnName = getColumnName(property)
                 val value = mapColumnToValue(resultSet, property, columnName)
                 property.name to value
             }
-
         val constructor =
             type.constructors.firstOrNull { ctor ->
                 ctor.parameters.all { param -> properties.containsKey(param.name) }
             } ?: return null
 
         val args = constructor.parameters.associateWith { param -> properties[param.name] }
-        return constructor.callBy(args)
+
+        return if (args.size == constructor.parameters.size) {
+            // uses * spread operator to pass each argument individually
+            constructor.call(*constructor.parameters.map { args[it] }.toTypedArray())
+        } else {
+            constructor.callBy(args)
+        }
     }
 }

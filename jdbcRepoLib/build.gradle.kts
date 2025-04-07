@@ -71,6 +71,10 @@ task<Exec>("dbTestsWait") {
     dependsOn("dbTestsUp")
 }
 
+tasks.register("dbTestsReboot") {
+    dependsOn("dbTestsDown", "dbTestsWait")
+}
+
 task<Exec>("dbTestsDown") {
     commandLine("docker", "compose", "-p", "jdbc-repo", "-f", dockerComposePath, "down", "chat-db")
 }
