@@ -14,3 +14,5 @@ rootProject.name = "jdbcRepo"
 include("jdbcRepoLib")
 include("jdbcRepoMicrobench")
 include("chatDomainModel")
+include("newDomainModel")
+include("newDomainModel")
