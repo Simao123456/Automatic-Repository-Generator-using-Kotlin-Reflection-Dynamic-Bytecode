@@ -49,3 +49,31 @@ VALUES ('Hello everyone!', 1707721000, 1, 'General'),
        ('Looking for teammates!', 1707722700, 3, 'Esports Discussion'),
        ('Support requests should go here', 1707722800, 1, 'Support'),
        ('Excited for the upcoming features!', 1707722900, 2, 'Development');
+
+--- Insert  MUSIC
+INSERT INTO music (id, title, artist, genre)
+VALUES ('m1', 'Bohemian Rhapsody', 'Queen', 'ROCK'),
+       ('m2', 'Levitating', 'Dua Lipa', 'POP'),
+       ('m3', 'Midnight City', 'M83', 'ELECTRONIC'),
+        ('m4', 'Shape of You', 'Ed Sheeran', 'POP'),
+        ('m5', 'Smells Like Teen Spirit', 'Nirvana', 'ROCK'),
+        ('m6', 'Get Lucky', 'Daft Punk', 'ELECTRONIC'),
+        ('m7', 'Rolling in the Deep', 'Adele', 'POP'),
+        ('m8', 'Stairway to Heaven', 'Led Zeppelin', 'ROCK'),
+        ('m9', 'Blinding Lights', 'The Weeknd', 'POP');
+
+
+-- Insert  PLAYLISTS
+INSERT INTO playlists (id, name, visibility)
+VALUES ('p1', 'Party Mix', 'PUBLIC'),
+       ('p2', 'Focus Vibes', 'PRIVATE'),
+        ('p3', 'Rock Classics', 'PUBLIC'),
+        ('p4', 'Electronic Nights', 'PRIVATE'),
+        ('p5', 'Top Hits', 'PUBLIC'),
+        ('p6', 'Gym Motivation', 'PRIVATE');
+
+-- Insert  EVENTS
+INSERT INTO events (id, name, location, music_id, playlist_id)
+VALUES ('e1', 'Summer Festival', 'Lisbon', 'm1', 'p1'),
+       ('e2', 'Chill Night', 'Porto', 'm3', 'p2');
+

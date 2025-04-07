@@ -45,3 +45,30 @@ CREATE TABLE members
     permission   permission  NOT NULL,
     UNIQUE (user_id, channel_name) -- Ensures a user is a member only once per channel
 );
+-- ENUMS
+CREATE TYPE playlist_visibility AS ENUM ('PUBLIC', 'PRIVATE');
+CREATE TYPE music_genre AS ENUM ('POP', 'ROCK', 'ELECTRONIC', 'JAZZ');
+
+-- MUSIC table
+CREATE TABLE music (
+                       id VARCHAR(64) PRIMARY KEY,
+                       title VARCHAR(255) NOT NULL,
+                       artist VARCHAR(255) NOT NULL,
+                       genre music_genre NOT NULL
+);
+
+-- PLAYLIST table
+CREATE TABLE playlists (
+                           id VARCHAR(64) PRIMARY KEY,
+                           name VARCHAR(255) NOT NULL,
+                           visibility playlist_visibility NOT NULL
+);
+
+-- EVENT table
+CREATE TABLE events (
+                        id VARCHAR(64) PRIMARY KEY,
+                        name VARCHAR(255) NOT NULL,
+                        location VARCHAR(255) NOT NULL,
+                        music_id VARCHAR(64) REFERENCES music(id) ON DELETE CASCADE,
+                        playlist_id VARCHAR(64) REFERENCES playlists(id) ON DELETE CASCADE
+);

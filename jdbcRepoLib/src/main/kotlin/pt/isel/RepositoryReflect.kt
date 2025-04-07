@@ -163,6 +163,7 @@ class RepositoryReflect<K : Any, T : Any>(
         val args = constructor.parameters.associateWith { param -> properties[param.name] }
 
         return if (args.size == constructor.parameters.size) {
+            // uses * spread operator to pass each argument individually
             constructor.call(*constructor.parameters.map { args[it] }.toTypedArray())
         } else {
             constructor.callBy(args)
