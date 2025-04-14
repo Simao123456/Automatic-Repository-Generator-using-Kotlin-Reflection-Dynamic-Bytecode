@@ -8,8 +8,8 @@ import kotlin.reflect.KProperty
 import kotlin.reflect.full.findAnnotation
 import kotlin.reflect.full.memberProperties
 
-class RepositoryReflect<K : Any, T : Any>(
-    private val connection: Connection,
+open class RepositoryReflect<K : Any, T : Any>(
+    protected val connection: Connection,
     private val domainKlass: KClass<T>,
 ) : Repository<K, T> {
     private val nestedRepoCache = mutableMapOf<KClass<*>, Repository<Any, Any>>()
@@ -115,7 +115,7 @@ class RepositoryReflect<K : Any, T : Any>(
         return column?.name ?: property.name
     }
 
-    private fun mapColumnToValue(
+   open fun mapColumnToValue(
         resultSet: ResultSet,
         property: KProperty<*>,
         columnName: String,
