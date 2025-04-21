@@ -115,7 +115,7 @@ open class RepositoryReflect<K : Any, T : Any>(
         return column?.name ?: property.name
     }
 
-   open fun mapColumnToValue(
+    open fun mapColumnToValue(
         resultSet: ResultSet,
         property: KProperty<*>,
         columnName: String,

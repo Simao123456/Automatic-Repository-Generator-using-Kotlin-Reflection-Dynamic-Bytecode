@@ -22,5 +22,4 @@ tasks.test {
 }
 kotlin {
     jvmToolchain(22)
-
 }
