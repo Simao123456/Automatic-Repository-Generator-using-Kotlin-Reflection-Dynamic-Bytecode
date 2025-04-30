@@ -8,7 +8,7 @@ import java.sql.Date
 import java.sql.DriverManager
 import java.sql.Statement.RETURN_GENERATED_KEYS
 import java.time.LocalDate
-//import kotlin.test.Test
+// import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNotSame
@@ -21,7 +21,7 @@ class UserRepositoryTest {
         fun repositories() =
             listOf<Repository<Long, User>>(
                 RepositoryReflect(connection, User::class),
-                loadDynamicRepo(connection, User::class)
+                loadDynamicRepo(connection, User::class),
             )
     }
 

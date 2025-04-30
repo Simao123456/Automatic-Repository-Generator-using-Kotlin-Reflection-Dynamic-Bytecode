@@ -70,7 +70,6 @@ fun <K : Any, T : Any> loadDynamicRepo(
         .call(connection) as RepositoryReflect<*, *>
 } as RepositoryReflect<K, T>
 
-
 /**
  * Constrói o ficheiro de classe para uma implementação dinâmica de repositório da classe de domínio especificada.
  * Envolve gerar o bytecode e carregar a classe resultante.
@@ -93,37 +92,37 @@ fun <T : Any> buildRepositoryByteArray(
     domainKlass: KClass<T>,
 ) {
     val fqClassName = "$PACKAGE_NAME.$className"
-    val bytes: ByteArray = ClassFile.of().build(ClassDesc.of(fqClassName)) { clb ->
-        clb.withSuperclass(ClassDesc.of(RepositoryReflect::class.qualifiedName))
-        val domainClassDesc = ClassDesc.of(domainKlass.qualifiedName!!)
+    val bytes: ByteArray =
+        ClassFile.of().build(ClassDesc.of(fqClassName)) { clb ->
+            clb.withSuperclass(ClassDesc.of(RepositoryReflect::class.qualifiedName))
+            val domainClassDesc = ClassDesc.of(domainKlass.qualifiedName!!)
 
-        clb.withMethod(
-            INIT_NAME,
-            MethodTypeDesc.of(CD_void, ClassDesc.of(Connection::class.qualifiedName)),
-            ACC_PUBLIC
-        ) { mb ->
-            mb.withCode { cb ->
-                cb
-                    .aload(0)  // this
-                    .aload(1)  // Connection
-                    .ldc(domainClassDesc)
-                    .invokespecial(
-                        ClassDesc.of(RepositoryReflect::class.qualifiedName),
-                        INIT_NAME,
-                        MethodTypeDesc.of(
-                            CD_void,
-                            ClassDesc.of(Connection::class.qualifiedName),
-                            ClassDesc.of("kotlin.reflect.KClass")
-                        )
-                    )
-                    .return_()
+            clb.withMethod(
+                INIT_NAME,
+                MethodTypeDesc.of(CD_void, ClassDesc.of(Connection::class.qualifiedName)),
+                ACC_PUBLIC,
+            ) { mb ->
+                mb.withCode { cb ->
+                    cb
+                        .aload(0) // this
+                        .aload(1) // Connection
+                        .ldc(domainClassDesc) // carrega o Class<T>
+                        .invokestatic(
+                            ClassDesc.of("kotlin.jvm.internal.Reflection"),
+                            "getOrCreateKotlinClass",
+                            MethodTypeDesc.of(
+                                ClassDesc.of("kotlin.reflect.KClass"),
+                                ClassDesc.of("java.lang.Class"),
+                            ),
+                        ).return_()
+                }
             }
         }
-    }
-    File(root, "${className.replace(".", "/")}.class")
+    File(root, "$packageFolder/$className.class")
         .also { it.parentFile.mkdirs() }
         .writeBytes(bytes)
 }
+
 /**
  * Returns a ClassDesc of the type descriptor of the given KClass.
  */
