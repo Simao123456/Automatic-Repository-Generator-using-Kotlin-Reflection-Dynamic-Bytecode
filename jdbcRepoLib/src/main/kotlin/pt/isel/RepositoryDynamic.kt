@@ -105,14 +105,22 @@ fun <T : Any> buildRepositoryByteArray(
                 mb.withCode { cb ->
                     cb
                         .aload(0) // this
-                        .aload(1) // Connection
-                        .ldc(domainClassDesc) // carrega o Class<T>
+                        .aload(1) // connection
+                        .ldc(domainClassDesc) // carrega Class<T>
                         .invokestatic(
                             ClassDesc.of("kotlin.jvm.internal.Reflection"),
                             "getOrCreateKotlinClass",
                             MethodTypeDesc.of(
                                 ClassDesc.of("kotlin.reflect.KClass"),
                                 ClassDesc.of("java.lang.Class"),
+                            ),
+                        ).invokespecial(
+                            ClassDesc.of("pt.isel.RepositoryReflect"),
+                            "<init>",
+                            MethodTypeDesc.of(
+                                CD_void,
+                                ClassDesc.of("java.sql.Connection"),
+                                ClassDesc.of("kotlin.reflect.KClass"),
                             ),
                         ).return_()
                 }
