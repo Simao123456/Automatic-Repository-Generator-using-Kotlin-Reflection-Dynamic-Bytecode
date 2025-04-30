@@ -1,14 +1,11 @@
 package pt.isel
 
 import java.io.File
+import java.lang.classfile.ClassFile
+import java.lang.classfile.ClassFile.ACC_PUBLIC
 import java.lang.constant.ClassDesc
-import java.lang.constant.ConstantDescs.CD_boolean
-import java.lang.constant.ConstantDescs.CD_char
-import java.lang.constant.ConstantDescs.CD_double
-import java.lang.constant.ConstantDescs.CD_float
-import java.lang.constant.ConstantDescs.CD_int
-import java.lang.constant.ConstantDescs.CD_long
-import java.lang.constant.ConstantDescs.CD_short
+import java.lang.constant.ConstantDescs.*
+import java.lang.constant.MethodTypeDesc
 import java.net.URLClassLoader
 import java.sql.Connection
 import kotlin.reflect.KClass
@@ -95,9 +92,38 @@ fun <T : Any> buildRepositoryByteArray(
     className: String,
     domainKlass: KClass<T>,
 ) {
-    TODO()
-}
+    val fqClassName = "$PACKAGE_NAME.$className"
+    val bytes: ByteArray = ClassFile.of().build(ClassDesc.of(fqClassName)) { clb ->
+        clb.withSuperclass(ClassDesc.of(RepositoryReflect::class.qualifiedName))
+        val domainClassDesc = ClassDesc.of(domainKlass.qualifiedName!!)
 
+        clb.withMethod(
+            INIT_NAME,
+            MethodTypeDesc.of(CD_void, ClassDesc.of(Connection::class.qualifiedName)),
+            ACC_PUBLIC
+        ) { mb ->
+            mb.withCode { cb ->
+                cb
+                    .aload(0)  // this
+                    .aload(1)  // Connection
+                    .ldc(domainClassDesc)
+                    .invokespecial(
+                        ClassDesc.of(RepositoryReflect::class.qualifiedName),
+                        INIT_NAME,
+                        MethodTypeDesc.of(
+                            CD_void,
+                            ClassDesc.of(Connection::class.qualifiedName),
+                            ClassDesc.of("kotlin.reflect.KClass")
+                        )
+                    )
+                    .return_()
+            }
+        }
+    }
+    File(root, "${className.replace(".", "/")}.class")
+        .also { it.parentFile.mkdirs() }
+        .writeBytes(bytes)
+}
 /**
  * Returns a ClassDesc of the type descriptor of the given KClass.
  */
