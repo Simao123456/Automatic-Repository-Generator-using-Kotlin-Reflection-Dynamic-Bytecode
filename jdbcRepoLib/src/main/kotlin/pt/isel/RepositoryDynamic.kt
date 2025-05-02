@@ -95,7 +95,7 @@ fun <T : Any> buildRepositoryByteArray(
     domainKlass: KClass<T>,
 ) {
     val fqClassName = "$PACKAGE_NAME.$className"
-    val domainClassDesc = ClassDesc.of(domainKlass.qualifiedName!!)
+    val domainClassDesc = domainKlass.descriptor()
     val repositoryReflectDesc = ClassDesc.of(RepositoryReflect::class.qualifiedName)
     val resultSetDesc = ClassDesc.of(ResultSet::class.qualifiedName)
     val connectionDesc = ClassDesc.of(Connection::class.qualifiedName)
@@ -113,9 +113,9 @@ fun <T : Any> buildRepositoryByteArray(
             ) { mb ->
                 mb.withCode { cb ->
                     cb
-                        .aload(0) // this
-                        .aload(1) // connection
-                        .ldc(domainClassDesc)
+                        .aload(0) // load "this"
+                        .aload(1) // load connection
+                        .ldc(domainClassDesc) // load domain class
                         .invokestatic(
                             ClassDesc.of("kotlin.jvm.internal.Reflection"),
                             "getOrCreateKotlinClass",
@@ -145,15 +145,15 @@ fun <T : Any> buildRepositoryByteArray(
                             Triple(name, prop, param.type)
                         }
 
-                    cb.new_(domainClassDesc)
-                    cb.dup()
+                    cb.new_(domainClassDesc) // nova instância
+                    cb.dup() // duplica a referência para o retorno
 
                     for ((_, prop, _) in props) {
                         val columnName = prop.findAnnotation<Column>()?.name ?: prop.name
                         val propType = prop.returnType.classifier as KClass<*>
 
-                        cb.aload(2)
-                        cb.ldc(cb.constantPool().stringEntry(columnName))
+                        cb.aload(2) // carrega o ResultSet
+                        cb.ldc(cb.constantPool().stringEntry(columnName)) // carrega o nome da coluna
 
                         when (propType) {
                             String::class ->
