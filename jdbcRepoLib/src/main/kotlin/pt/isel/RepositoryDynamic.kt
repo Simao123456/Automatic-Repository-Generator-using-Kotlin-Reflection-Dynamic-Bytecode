@@ -4,8 +4,6 @@ import java.io.File
 import java.lang.classfile.ClassFile
 import java.lang.classfile.ClassFile.ACC_PUBLIC
 import java.lang.constant.ClassDesc
-import java.lang.constant.ConstantDescs
-
 import java.lang.constant.ConstantDescs.*
 import java.lang.constant.MethodTypeDesc
 import java.net.URLClassLoader
@@ -94,10 +92,9 @@ private fun <T : Any> buildRepositoryClassfile(domainKlass: KClass<T>): KClass<o
  */
 
 // cb.ldc(clb.constantPool().classEntry(columnName.javaClass.kotlin.descriptor()))
-//cb.ldc(ClassDesc.of(columnName))
-//cb.ldc("columnName", columnName)
-//cb.ldc(cb.constantPool().stringEntry(columnName))
-
+// cb.ldc(ClassDesc.of(columnName))
+// cb.ldc("columnName", columnName)
+// cb.ldc(cb.constantPool().stringEntry(columnName))
 
 fun <T : Any> buildRepositoryByteArray(
     className: String,
@@ -114,17 +111,12 @@ fun <T : Any> buildRepositoryByteArray(
         ClassFile.of().build(ClassDesc.of(fqClassName)) { clb ->
             clb.withSuperclass(repositoryReflectDesc)
 
-            // Construtor
-            clb.withMethod(
-                INIT_NAME,
-                MethodTypeDesc.of(CD_void, connectionDesc),
-                ACC_PUBLIC,
-            ) { mb ->
+            clb.withMethod(INIT_NAME, MethodTypeDesc.of(CD_void, connectionDesc), ACC_PUBLIC) { mb ->
                 mb.withCode { cb ->
                     cb
-                        .aload(0) // this
-                        .aload(1) // connection
-                        .ldc(domainClassDesc) // load Class<T>
+                        .aload(0)
+                        .aload(1)
+                        .ldc(domainClassDesc)
                         .invokestatic(
                             ClassDesc.of("kotlin.jvm.internal.Reflection"),
                             "getOrCreateKotlinClass",
@@ -137,28 +129,24 @@ fun <T : Any> buildRepositoryByteArray(
                 }
             }
 
-            // mapFromResultSet override
             clb.withMethod(
                 "mapFromResultSet",
-                MethodTypeDesc.of(
-                    ClassDesc.of("java.lang.Object"),
-                    kClassDesc,
-                    resultSetDesc,
-                ),
+                MethodTypeDesc.of(ClassDesc.of("java.lang.Object"), kClassDesc, resultSetDesc),
                 ACC_PUBLIC,
             ) { mb ->
                 mb.withCode { cb ->
                     val constructor = domainKlass.constructors.first()
-                    cb.new_(domainClassDesc)
-                    cb.dup()
+                    cb.new_(domainClassDesc).dup()
+
                     for (param in constructor.parameters) {
                         val name = param.name ?: error("Constructor parameter without name")
-                        val prop = domainKlass.memberProperties.find { it.name == name }
-                            ?: error("Property $name not found in class ${domainKlass.simpleName}")
-
+                        val prop =
+                            domainKlass.memberProperties.find { it.name == name }
+                                ?: error("Property $name not found")
                         val columnName = prop.findAnnotation<Column>()?.name ?: prop.name
-                        val propType = prop.returnType.classifier as? KClass<*>
-                            ?: error("Could not determine type of $name")
+                        val propType =
+                            prop.returnType.classifier as? KClass<*>
+                                ?: error("Couldn't determine type of $name")
 
                         cb.aload(2)
                         cb.ldc(cb.constantPool().stringEntry(columnName))
@@ -184,13 +172,12 @@ fun <T : Any> buildRepositoryByteArray(
                                 )
                             }
 
-                            Long::class -> {
+                            Long::class ->
                                 cb.invokeinterface(
                                     resultSetDesc,
                                     "getLong",
                                     MethodTypeDesc.of(CD_long, String::class.descriptor()),
                                 )
-                            }
 
                             Boolean::class -> {
                                 cb.invokeinterface(
@@ -224,20 +211,14 @@ fun <T : Any> buildRepositoryByteArray(
                     cb.invokespecial(
                         domainClassDesc,
                         INIT_NAME,
-                        MethodTypeDesc.of(
-                            CD_void,
-                            *constructor.parameters.map { it.type.descriptor() }.toTypedArray(),
-                        ),
+                        MethodTypeDesc.of(CD_void, *constructor.parameters.map { it.type.descriptor() }.toTypedArray()),
                     )
-
                     cb.areturn()
                 }
             }
         }
 
-    File(root, "$packageFolder/$className.class")
-        .also { it.parentFile.mkdirs() }
-        .writeBytes(bytes)
+    File(root, "$packageFolder/$className.class").apply { parentFile.mkdirs() }.writeBytes(bytes)
 }
 
 /**
