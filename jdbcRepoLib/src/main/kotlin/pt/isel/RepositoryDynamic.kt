@@ -170,50 +170,79 @@ fun <T : Any> buildRepositoryByteArray(
                                 !isEnum
 
                         if (isNested) {
-                            val nestedConstructor = propType.constructors.first()
-                            val nestedParam = nestedConstructor.parameters.first()
-                            val nestedParamType = nestedParam.type.classifier as KClass<*>
+                            val objectDesc = ClassDesc.of("java.lang.Object")
+                            val nestedRepoClass = ClassDesc.of("pt.isel.Repository")
+                            val nestedClassDesc = ClassDesc.of(propType.java.name)
+                            val columnEntry = cb.constantPool().stringEntry(columnName)
 
-                            cb.new_(propType.descriptor()) // cria instância do nested type
-                            cb.dup() // duplica para o constructor
+                            val nestedIdType =
+                                propType.constructors
+                                    .first()
+                                    .parameters
+                                    .first()
+                                    .type.classifier as KClass<*>
 
-                            cb.aload(2) // carrega ResultSet
-                            cb.ldc(cb.constantPool().stringEntry(columnName)) // nome da coluna
+                            cb.aload(0) // this
+                            cb.getfield(repositoryReflectDesc, "connection", connectionDesc)
 
-                            // getObject ou getLong etc dependendo do tipo do id
-                            when (nestedParamType) {
-                                Long::class ->
+                            cb.ldc(cb.constantPool().classEntry(nestedClassDesc)) // ldc -> Class<T>
+
+                            // loadDynamicRepo(connection, Class)
+                            cb.invokestatic(
+                                ClassDesc.of("pt.isel.RepositoryLoader"),
+                                "loadDynamicRepo",
+                                MethodTypeDesc.of(nestedRepoClass, connectionDesc, ClassDesc.of("java.lang.Class")),
+                            )
+
+                            cb.aload(2) // resultSet
+                            cb.ldc(columnEntry) // nome da coluna
+
+                            when (nestedIdType) {
+                                Long::class -> {
                                     cb.invokeinterface(
                                         resultSetDesc,
                                         "getLong",
                                         MethodTypeDesc.of(CD_long, String::class.descriptor()),
                                     )
+                                    cb.invokestatic(
+                                        ClassDesc.of("java.lang.Long"),
+                                        "valueOf",
+                                        MethodTypeDesc.of(ClassDesc.of("java.lang.Long"), CD_long),
+                                    )
+                                }
 
-                                Int::class ->
+                                Int::class -> {
                                     cb.invokeinterface(
                                         resultSetDesc,
                                         "getInt",
                                         MethodTypeDesc.of(CD_int, String::class.descriptor()),
                                     )
+                                    cb.invokestatic(
+                                        ClassDesc.of("java.lang.Integer"),
+                                        "valueOf",
+                                        MethodTypeDesc.of(ClassDesc.of("java.lang.Integer"), CD_int),
+                                    )
+                                }
 
-                                String::class ->
+                                String::class -> {
                                     cb.invokeinterface(
                                         resultSetDesc,
                                         "getString",
                                         MethodTypeDesc.of(String::class.descriptor(), String::class.descriptor()),
                                     )
+                                }
 
-                                else -> error("Unsupported nested param type: $nestedParamType")
+                                else -> error("Unsupported nested ID type: $nestedIdType")
                             }
 
-                            cb.invokespecial(
-                                propType.descriptor(),
-                                INIT_NAME,
-                                MethodTypeDesc.of(
-                                    CD_void,
-                                    nestedParamType.descriptor(),
-                                ),
+                            // getById
+                            cb.invokeinterface(
+                                nestedRepoClass,
+                                "getById",
+                                MethodTypeDesc.of(objectDesc, objectDesc),
                             )
+
+                            cb.checkcast(nestedClassDesc)
                         } else {
                             cb.aload(2) // carrega o ResultSet
                             cb.ldc(cb.constantPool().stringEntry(columnName)) // carrega o nome da coluna
@@ -268,7 +297,10 @@ fun <T : Any> buildRepositoryByteArray(
                                     cb.invokeinterface(
                                         resultSetDesc,
                                         "getDate",
-                                        MethodTypeDesc.of(ClassDesc.of("java.sql.Date"), String::class.descriptor()),
+                                        MethodTypeDesc.of(
+                                            ClassDesc.of("java.sql.Date"),
+                                            String::class.descriptor(),
+                                        ),
                                     )
                                 }
 
