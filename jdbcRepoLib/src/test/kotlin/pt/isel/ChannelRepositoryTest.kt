@@ -16,7 +16,6 @@ import kotlin.test.assertTrue
 val DB_URL = System.getenv("DB_URL") ?: throw Exception("Missing env var DB_URL")
 
 class ChannelRepositoryTest {
-
     companion object {
         private val connection: Connection = DriverManager.getConnection(DB_URL)
 
