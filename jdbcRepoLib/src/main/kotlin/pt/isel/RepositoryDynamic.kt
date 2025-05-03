@@ -162,63 +162,123 @@ fun <T : Any> buildRepositoryByteArray(
                         val columnName = prop.findAnnotation<Column>()?.name ?: prop.name
                         val propType = prop.returnType.classifier as KClass<*>
 
-                        cb.aload(2) // carrega o ResultSet
-                        cb.ldc(cb.constantPool().stringEntry(columnName)) // carrega o nome da coluna
+                        val isEnum = propType.java.isEnum
+                        val isNested =
+                            !propType.java.isPrimitive &&
+                                propType != String::class &&
+                                propType != java.sql.Date::class &&
+                                !isEnum
 
-                        when {
-                            propType.java.isEnum -> {
-                                cb.invokeinterface(
-                                    resultSetDesc,
-                                    "getString",
-                                    MethodTypeDesc.of(String::class.descriptor(), String::class.descriptor()),
-                                )
-                                cb.invokestatic(
-                                    propType.descriptor(),
-                                    "valueOf",
-                                    MethodTypeDesc.of(propType.descriptor(), String::class.descriptor())
-                                )
+                        if (isNested) {
+                            val nestedConstructor = propType.constructors.first()
+                            val nestedParam = nestedConstructor.parameters.first()
+                            val nestedParamType = nestedParam.type.classifier as KClass<*>
+
+                            cb.new_(propType.descriptor()) // cria instância do nested type
+                            cb.dup() // duplica para o constructor
+
+                            cb.aload(2) // carrega ResultSet
+                            cb.ldc(cb.constantPool().stringEntry(columnName)) // nome da coluna
+
+                            // getObject ou getLong etc dependendo do tipo do id
+                            when (nestedParamType) {
+                                Long::class ->
+                                    cb.invokeinterface(
+                                        resultSetDesc,
+                                        "getLong",
+                                        MethodTypeDesc.of(CD_long, String::class.descriptor()),
+                                    )
+
+                                Int::class ->
+                                    cb.invokeinterface(
+                                        resultSetDesc,
+                                        "getInt",
+                                        MethodTypeDesc.of(CD_int, String::class.descriptor()),
+                                    )
+
+                                String::class ->
+                                    cb.invokeinterface(
+                                        resultSetDesc,
+                                        "getString",
+                                        MethodTypeDesc.of(String::class.descriptor(), String::class.descriptor()),
+                                    )
+
+                                else -> error("Unsupported nested param type: $nestedParamType")
                             }
-                            propType == String::class -> {
-                                cb.invokeinterface(
-                                    resultSetDesc,
-                                    "getString",
-                                    MethodTypeDesc.of(String::class.descriptor(), String::class.descriptor()),
-                                )
-                            }
-                            propType == Int::class -> {
-                                cb.invokeinterface(
-                                    resultSetDesc,
-                                    "getInt",
-                                    MethodTypeDesc.of(Int::class.descriptor(), String::class.descriptor()),
-                                )
-                            }
-                            propType == Long::class -> {
-                                cb.invokeinterface(
-                                    resultSetDesc,
-                                    "getLong",
-                                    MethodTypeDesc.of(Long::class.descriptor(), String::class.descriptor()),
-                                )
-                            }
-                            propType == Boolean::class -> {
-                                cb.invokeinterface(
-                                    resultSetDesc,
-                                    "getBoolean",
-                                    MethodTypeDesc.of(Boolean::class.descriptor(), String::class.descriptor()),
-                                )
-                            }
-                            propType == java.sql.Date::class -> {
-                                cb.invokeinterface(
-                                    resultSetDesc,
-                                    "getDate",
-                                    MethodTypeDesc.of(ClassDesc.of("java.sql.Date"), String::class.descriptor()),
-                                )
-                            }
-                            else -> {
-                                cb.invokeinterface(
-                                    resultSetDesc,
-                                    "getObject",
-                                    MethodTypeDesc.of(Any::class.descriptor(), String::class.descriptor()),
-                                )
+
+                            cb.invokespecial(
+                                propType.descriptor(),
+                                INIT_NAME,
+                                MethodTypeDesc.of(
+                                    CD_void,
+                                    nestedParamType.descriptor(),
+                                ),
+                            )
+                        } else {
+                            cb.aload(2) // carrega o ResultSet
+                            cb.ldc(cb.constantPool().stringEntry(columnName)) // carrega o nome da coluna
+
+                            when {
+                                propType.java.isEnum -> {
+                                    cb.invokeinterface(
+                                        resultSetDesc,
+                                        "getString",
+                                        MethodTypeDesc.of(String::class.descriptor(), String::class.descriptor()),
+                                    )
+                                    cb.invokestatic(
+                                        propType.descriptor(),
+                                        "valueOf",
+                                        MethodTypeDesc.of(propType.descriptor(), String::class.descriptor()),
+                                    )
+                                }
+
+                                propType == String::class -> {
+                                    cb.invokeinterface(
+                                        resultSetDesc,
+                                        "getString",
+                                        MethodTypeDesc.of(String::class.descriptor(), String::class.descriptor()),
+                                    )
+                                }
+
+                                propType == Int::class -> {
+                                    cb.invokeinterface(
+                                        resultSetDesc,
+                                        "getInt",
+                                        MethodTypeDesc.of(Int::class.descriptor(), String::class.descriptor()),
+                                    )
+                                }
+
+                                propType == Long::class -> {
+                                    cb.invokeinterface(
+                                        resultSetDesc,
+                                        "getLong",
+                                        MethodTypeDesc.of(Long::class.descriptor(), String::class.descriptor()),
+                                    )
+                                }
+
+                                propType == Boolean::class -> {
+                                    cb.invokeinterface(
+                                        resultSetDesc,
+                                        "getBoolean",
+                                        MethodTypeDesc.of(Boolean::class.descriptor(), String::class.descriptor()),
+                                    )
+                                }
+
+                                propType == java.sql.Date::class -> {
+                                    cb.invokeinterface(
+                                        resultSetDesc,
+                                        "getDate",
+                                        MethodTypeDesc.of(ClassDesc.of("java.sql.Date"), String::class.descriptor()),
+                                    )
+                                }
+
+                                else -> {
+                                    cb.invokeinterface(
+                                        resultSetDesc,
+                                        "getObject",
+                                        MethodTypeDesc.of(Any::class.descriptor(), String::class.descriptor()),
+                                    )
+                                }
                             }
                         }
                     }
