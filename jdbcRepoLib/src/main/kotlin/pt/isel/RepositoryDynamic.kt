@@ -117,6 +117,7 @@ fun <T : Any> buildRepositoryByteArray(
                         .aload(1) // load connection
                         .ldc(domainClassDesc) // load domain class
                         .invokestatic(
+                            // para converter um Class num KClass
                             ClassDesc.of("kotlin.jvm.internal.Reflection"),
                             "getOrCreateKotlinClass",
                             MethodTypeDesc.of(kClassDesc, ClassDesc.of("java.lang.Class")),
@@ -128,6 +129,17 @@ fun <T : Any> buildRepositoryByteArray(
                 }
             }
 
+//            NEW pt/isel/chat/User
+//            DUP
+//
+//            ALOAD 1 //resultset
+//            LDC "id" //nome da coluna
+//            INVOKEINTERFACE java/sql/ResultSet.getLong (Ljava/lang/String;)J (itf)
+//             ...
+//             INVOKESPECIAL pt/isel/chat/User.<init> (JLjava/lang/String;Ljava/lang/String;Ljava/sql/Date;)V
+//
+//              ARETURN
+
             // mapFromResultSet
             clb.withMethod(
                 "mapFromResultSet",
@@ -138,17 +150,15 @@ fun <T : Any> buildRepositoryByteArray(
                     val constructor = domainKlass.constructors.first()
                     val props =
                         constructor.parameters.map { param ->
-                            val name = param.name ?: error("Unnamed param")
-                            val prop =
-                                domainKlass.memberProperties.find { it.name == name }
-                                    ?: error("Property $name not found")
-                            Triple(name, prop, param.type)
+                            val name = param.name ?: error("NOP")
+                            domainKlass.memberProperties.find { it.name == name }
+                                ?: error("NOP")
                         }
 
                     cb.new_(domainClassDesc) // nova instância
                     cb.dup() // duplica a referência para o retorno
 
-                    for ((_, prop, _) in props) {
+                    for (prop in props) {
                         val columnName = prop.findAnnotation<Column>()?.name ?: prop.name
                         val propType = prop.returnType.classifier as KClass<*>
 
