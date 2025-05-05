@@ -1,3 +1,5 @@
+@file:Suppress("ktlint:standard:no-wildcard-imports")
+
 package pt.isel
 
 import java.io.File
@@ -62,6 +64,7 @@ fun <K : Any, T : Any> loadDynamicRepo(
     domainKlass: Class<T>,
 ) = loadDynamicRepo<K, T>(connection, domainKlass.kotlin)
 
+@Suppress("UNCHECKED_CAST")
 fun <K : Any, T : Any> loadDynamicRepo(
     connection: Connection,
     domainKlass: KClass<T>,
@@ -84,11 +87,6 @@ private fun <T : Any> buildRepositoryClassfile(domainKlass: KClass<T>): KClass<o
  * class that extends RepositoryReflect, and then saves it to the
  * corresponding class file.
  */
-
-// cb.ldc(clb.constantPool().classEntry(columnName.javaClass.kotlin.descriptor()))
-// cb.ldc(ClassDesc.of(columnName))
-// cb.ldc("columnName", columnName)
-// cb.ldc(cb.constantPool().stringEntry(columnName))
 
 fun <T : Any> buildRepositoryByteArray(
     className: String,
@@ -155,11 +153,17 @@ fun <T : Any> buildRepositoryByteArray(
                                 ?: error("NOP")
                         }
 
+                    val paramDescriptors = constructor.parameters.map { it.type.descriptor() }.toTypedArray()
+                    val constructorMethodType = MethodTypeDesc.of(CD_void, *paramDescriptors)
                     cb.new_(domainClassDesc) // nova instância
                     cb.dup() // duplica a referência para o retorno
 
                     for (prop in props) {
-                        val columnName = prop.findAnnotation<Column>()?.name ?: prop.name
+                        val constructorCache = domainKlass.constructors
+                        val constructor = constructorCache.firstOrNull()
+                        val param = constructor!!.parameters.firstOrNull { it.name == prop.name }
+                        val column = param!!.findAnnotation<Column>()
+                        val columnName = column?.name ?: prop.name
                         val propType = prop.returnType.classifier as KClass<*>
 
                         val isEnum = propType.java.isEnum
@@ -183,13 +187,17 @@ fun <T : Any> buildRepositoryByteArray(
                                     .type.classifier as KClass<*>
 
                             cb.aload(0) // this
-                            cb.getfield(repositoryReflectDesc, "connection", connectionDesc)
+                            cb.invokevirtual(
+                                repositoryReflectDesc,
+                                "getConnection",
+                                MethodTypeDesc.of(connectionDesc)
+                            )
 
                             cb.ldc(cb.constantPool().classEntry(nestedClassDesc)) // ldc -> Class<T>
 
                             // loadDynamicRepo(connection, Class)
                             cb.invokestatic(
-                                ClassDesc.of("pt.isel.RepositoryLoader"),
+                                ClassDesc.of("$PACKAGE_NAME.RepositoryDynamicKt"),
                                 "loadDynamicRepo",
                                 MethodTypeDesc.of(nestedRepoClass, connectionDesc, ClassDesc.of("java.lang.Class")),
                             )
@@ -318,10 +326,7 @@ fun <T : Any> buildRepositoryByteArray(
                     cb.invokespecial(
                         domainClassDesc,
                         INIT_NAME,
-                        MethodTypeDesc.of(
-                            CD_void,
-                            *constructor.parameters.map { it.type.descriptor() }.toTypedArray(),
-                        ),
+                        constructorMethodType,
                     )
                     cb.areturn()
                 }

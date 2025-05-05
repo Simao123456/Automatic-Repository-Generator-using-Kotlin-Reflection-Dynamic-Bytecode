@@ -145,7 +145,7 @@ open class RepositoryReflect<K : Any, T : Any>(
         }
     }
 
-    private fun <T : Any> mapFromResultSet(
+    protected open fun <T : Any> mapFromResultSet(
         type: KClass<T>,
         resultSet: ResultSet,
     ): T? {
