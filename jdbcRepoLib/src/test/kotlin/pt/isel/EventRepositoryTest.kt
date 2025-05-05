@@ -56,9 +56,9 @@ class EventRepositoryTest {
         val uniqueId = "e_new_${System.currentTimeMillis()}"
         val insertSql =
             """
-        INSERT INTO events (id, name, location, playlist_id, music_id)
-        VALUES (?, 'Test Event', 'Test Location', 'p1', 'm2')
-        """.trimIndent()
+            INSERT INTO events (id, name, location, playlist_id, music_id)
+            VALUES (?, 'Test Event', 'Test Location', 'p1', 'm2')
+            """.trimIndent()
 
         connection.prepareStatement(insertSql).use { stmt ->
             stmt.setString(1, uniqueId)

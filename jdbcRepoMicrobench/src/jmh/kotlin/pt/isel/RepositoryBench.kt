@@ -1,11 +1,6 @@
 package pt.isel
 
-import org.openjdk.jmh.annotations.Benchmark
-import org.openjdk.jmh.annotations.BenchmarkMode
-import org.openjdk.jmh.annotations.Mode
-import org.openjdk.jmh.annotations.OutputTimeUnit
-import org.openjdk.jmh.annotations.Scope
-import org.openjdk.jmh.annotations.State
+import org.openjdk.jmh.annotations.*
 import pt.isel.chat.Channel
 import pt.isel.chat.dao.ChannelRepositoryJdbc
 import java.util.concurrent.TimeUnit
@@ -14,13 +9,20 @@ import java.util.concurrent.TimeUnit
 @OutputTimeUnit(TimeUnit.NANOSECONDS)
 @State(Scope.Benchmark)
 open class RepositoryBench {
-    private val repoJdbc = ChannelRepositoryJdbc(FakeConnection())
+    private val connection = FakeConnection()
 
-    private val repoReflect = RepositoryReflect<String, Channel>(FakeConnection(), Channel::class)
+    private val repoJdbc = ChannelRepositoryJdbc(connection)
+
+    private val repoReflect = RepositoryReflect<String, Channel>(connection, Channel::class)
+
+    private var repoDyn: Repository<String, Channel> = loadDynamicRepo<String, Channel>(connection, Channel::class)
 
     @Benchmark
     fun benchRepositoryJdbcGetAllChannels(): List<Channel> = repoJdbc.getAll()
 
     @Benchmark
     fun benchRepositoryReflectGetAllChannels(): List<Channel> = repoReflect.getAll()
+
+    @Benchmark
+    fun benchRepositoryDynamicGetAllChannels(): List<Channel> = repoDyn.getAll()
 }

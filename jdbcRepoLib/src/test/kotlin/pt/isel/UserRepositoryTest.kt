@@ -8,7 +8,6 @@ import java.sql.Date
 import java.sql.DriverManager
 import java.sql.Statement.RETURN_GENERATED_KEYS
 import java.time.LocalDate
-// import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNotSame
@@ -56,8 +55,7 @@ class UserRepositoryTest {
     @ParameterizedTest
     @MethodSource("repositories")
     fun `delete a user`(repository: Repository<Long, User>) {
-        val sql =
-            """
+        val sql = """
             INSERT INTO users (name, email, birthdate)
             VALUES (?, ?, ?)
             """

@@ -175,7 +175,6 @@ fun <T : Any> buildRepositoryByteArray(
 
                         if (isNested) {
                             val objectDesc = ClassDesc.of("java.lang.Object")
-                            val nestedRepoClass = ClassDesc.of("pt.isel.Repository")
                             val nestedClassDesc = ClassDesc.of(propType.java.name)
                             val columnEntry = cb.constantPool().stringEntry(columnName)
 
@@ -186,25 +185,38 @@ fun <T : Any> buildRepositoryByteArray(
                                     .first()
                                     .type.classifier as KClass<*>
 
+                            cb.new_(repositoryReflectDesc)
+                            cb.dup()
+
                             cb.aload(0) // this
                             cb.invokevirtual(
                                 repositoryReflectDesc,
                                 "getConnection",
-                                MethodTypeDesc.of(connectionDesc)
+                                MethodTypeDesc.of(connectionDesc),
+                            )
+//                            loadDynamicRepo(connection, Class)
+//                            cb.invokestatic(
+//                                ClassDesc.of("$PACKAGE_NAME.RepositoryDynamicKt"),
+//                                "loadDynamicRepo",
+//                                MethodTypeDesc.of(nestedRepoClass, connectionDesc, ClassDesc.of("java.lang.Class")),
+//                            )
+                            cb.ldc(nestedClassDesc) // ldc Class<T>
+                            cb.invokestatic(
+                                ClassDesc.of("kotlin.jvm.internal.Reflection"),
+                                "getOrCreateKotlinClass",
+                                MethodTypeDesc.of(kClassDesc, ClassDesc.of("java.lang.Class")),
                             )
 
-                            cb.ldc(cb.constantPool().classEntry(nestedClassDesc)) // ldc -> Class<T>
-
-                            // loadDynamicRepo(connection, Class)
-                            cb.invokestatic(
-                                ClassDesc.of("$PACKAGE_NAME.RepositoryDynamicKt"),
-                                "loadDynamicRepo",
-                                MethodTypeDesc.of(nestedRepoClass, connectionDesc, ClassDesc.of("java.lang.Class")),
+                            cb.invokespecial(
+                                repositoryReflectDesc,
+                                INIT_NAME,
+                                MethodTypeDesc.of(CD_void, connectionDesc, kClassDesc),
                             )
 
                             cb.aload(2) // resultSet
-                            cb.ldc(columnEntry) // nome da coluna
+                            cb.ldc(columnEntry)
 
+                            // Carregar ID
                             when (nestedIdType) {
                                 Long::class -> {
                                     cb.invokeinterface(
@@ -245,11 +257,12 @@ fun <T : Any> buildRepositoryByteArray(
 
                             // getById
                             cb.invokeinterface(
-                                nestedRepoClass,
+                                ClassDesc.of("pt.isel.Repository"),
                                 "getById",
                                 MethodTypeDesc.of(objectDesc, objectDesc),
                             )
 
+                            // Cast para o tipo esperado
                             cb.checkcast(nestedClassDesc)
                         } else {
                             cb.aload(2) // carrega o ResultSet
