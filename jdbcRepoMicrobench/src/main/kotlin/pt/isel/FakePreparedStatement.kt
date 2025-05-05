@@ -1,51 +1,58 @@
+@file:Suppress("ktlint:standard:no-wildcard-imports")
+
 package pt.isel
 
 import java.io.InputStream
 import java.io.Reader
 import java.math.BigDecimal
 import java.net.URL
-import java.sql.Blob
-import java.sql.Clob
-import java.sql.Connection
+import java.sql.*
 import java.sql.Date
-import java.sql.NClob
-import java.sql.ParameterMetaData
-import java.sql.PreparedStatement
-import java.sql.Ref
-import java.sql.ResultSet
-import java.sql.ResultSetMetaData
-import java.sql.RowId
-import java.sql.SQLWarning
-import java.sql.SQLXML
-import java.sql.Time
-import java.sql.Timestamp
-import java.util.Calendar
+import java.util.*
 
-class FakePreparedStatement : PreparedStatement {
-    override fun executeQuery(): ResultSet = FakeResultSet()
+class FakePreparedStatement(
+    private val resultSetProvider: () -> ResultSet,
+) : PreparedStatement {
+    override fun executeQuery(): ResultSet = resultSetProvider()
 
     override fun executeQuery(p0: String?): ResultSet {
         TODO("Not yet implemented")
     }
+
     private val params = mutableMapOf<Int, Any?>()
 
-    override fun setString(parameterIndex: Int, x: String?) {
+    override fun setString(
+        parameterIndex: Int,
+        x: String?,
+    ) {
         params[parameterIndex] = x
     }
 
-    override fun setInt(parameterIndex: Int, x: Int) {
+    override fun setInt(
+        parameterIndex: Int,
+        x: Int,
+    ) {
         params[parameterIndex] = x
     }
 
-    override fun setLong(parameterIndex: Int, x: Long) {
+    override fun setLong(
+        parameterIndex: Int,
+        x: Long,
+    ) {
         params[parameterIndex] = x
     }
 
-    override fun setBoolean(parameterIndex: Int, x: Boolean) {
+    override fun setBoolean(
+        parameterIndex: Int,
+        x: Boolean,
+    ) {
         params[parameterIndex] = x
     }
 
-    override fun setDate(parameterIndex: Int, x: Date?) {
+    override fun setDate(
+        parameterIndex: Int,
+        x: Date?,
+    ) {
         params[parameterIndex] = x
     }
 
@@ -129,7 +136,7 @@ class FakePreparedStatement : PreparedStatement {
         TODO("Not yet implemented")
     }
 
-    override fun getGeneratedKeys(): ResultSet = FakeResultSet()
+    override fun getGeneratedKeys(): ResultSet = FakeChannelResultSet()
 
     override fun getResultSetHoldability(): Int {
         TODO("Not yet implemented")
@@ -209,10 +216,10 @@ class FakePreparedStatement : PreparedStatement {
     }
 
     override fun setObject(
-        p0: Int,
-        p1: Any?,
+        parameterIndex: Int,
+        x: Any,
     ) {
-        TODO("Not yet implemented")
+        params[parameterIndex] = x
     }
 
     override fun setObject(
@@ -398,7 +405,6 @@ class FakePreparedStatement : PreparedStatement {
     ) {
         TODO("Not yet implemented")
     }
-
 
     override fun setByte(
         p0: Int,

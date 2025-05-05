@@ -1,132 +1,73 @@
+@file:Suppress("ktlint:standard:no-wildcard-imports")
+
 package pt.isel
 
 import java.io.InputStream
 import java.io.Reader
 import java.math.BigDecimal
 import java.net.URL
+import java.sql.*
 import java.sql.Array
-import java.sql.Blob
-import java.sql.Clob
 import java.sql.Date
-import java.sql.NClob
-import java.sql.Ref
-import java.sql.ResultSet
-import java.sql.ResultSetMetaData
-import java.sql.RowId
-import java.sql.SQLWarning
-import java.sql.SQLXML
-import java.sql.Statement
-import java.sql.Time
-import java.sql.Timestamp
-import java.util.Calendar
+import java.util.*
 
-class FakeResultSet : ResultSet {
+class FakeEventResultSet : ResultSet {
     private var cursor = -1
+
     private val data: List<Map<String, Any>> =
         listOf(
             mapOf(
-                "name" to "General",
-                "type" to "PUBLIC",
-                "created_at" to 1707720000L,
-                "is_archived" to false,
-                "max_message_length" to 500,
-                "max_members" to 100,
-                "is_read_only" to false,
-                "last_message_timestamp" to 1707722600L,
+                "id" to "e1",
+                "name" to "Event 1",
+                "location" to "Lisbon",
+                "playlist_id" to "p1",
+                "name" to "Playlist 1",
+                "visibility" to "PUBLIC",
+                "music_id" to "m1",
+                "title" to "Song 1",
+                "artist" to "Artist 1",
+                "genre" to "POP",
             ),
-            mapOf(
-                "name" to "Development",
-                "type" to "PRIVATE",
-                "created_at" to 1707720001L,
-                "is_archived" to false,
-                "max_message_length" to 1000,
-                "max_members" to 50,
-                "is_read_only" to false,
-                "last_message_timestamp" to 1707722500L,
-            ),
-            mapOf(
-                "name" to "Support",
-                "type" to "PUBLIC",
-                "created_at" to 1707720002L,
-                "is_archived" to false,
-                "max_message_length" to 500,
-                "max_members" to 20,
-                "is_read_only" to true,
-                "last_message_timestamp" to 1707722000L,
-            ),
-            mapOf(
-                "name" to "Gaming Chat",
-                "type" to "PUBLIC",
-                "created_at" to 1707720003L,
-                "is_archived" to false,
-                "max_message_length" to 500,
-                "max_members" to 200,
-                "is_read_only" to false,
-                "last_message_timestamp" to 1707722200L,
-            ),
-            mapOf(
-                "name" to "Esports Discussion",
-                "type" to "PRIVATE",
-                "created_at" to 1707720004L,
-                "is_archived" to false,
-                "max_message_length" to 800,
-                "max_members" to 30,
-                "is_read_only" to false,
-                "last_message_timestamp" to 1707722700L,
-            ),
-            // Event 1 with associated Playlist and Music
-            mapOf(
-                "event.id" to "e1",
-                "event.name" to "Event 1",
-                "event.location" to "Lisbon",
-                "playlist.id" to "p1",
-                "playlist.name" to "Playlist 1",
-                "playlist.visibility" to "PUBLIC",
-                "music.id" to "m1",
-                "music.title" to "Song 1",
-                "music.artist" to "Artist 1",
-                "music.genre" to "POP"
-            ),
-            // Event 2 with different associations
-            mapOf(
-                "event.id" to "e2",
-                "event.name" to "Event 2",
-                "event.location" to "Porto",
-                "playlist.id" to "p2",
-                "playlist.name" to "Playlist 2",
-                "playlist.visibility" to "PRIVATE",
-                "music.id" to "m2",
-                "music.title" to "Song 2",
-                "music.artist" to "Artist 2",
-                "music.genre" to "ROCK"
-            )
         )
 
-
-
-
-    override fun getString(columnLabel: String): String =
-        data[cursor][columnLabel] as String
-
-    override fun getBoolean(columnLabel: String): Boolean = false // Não usado
-    override fun close() {}
-    override fun wasNull(): Boolean = false
     override fun next(): Boolean {
         cursor++
         return cursor < data.size
     }
 
+    override fun getString(columnLabel: String): String {
+        val value = data[cursor][columnLabel]
+        return when (value) {
+            is String -> value
+            null -> throw NullPointerException("Column '$columnLabel' is null or missing at row $cursor.")
+            else -> error("Column '$columnLabel' has unsupported type ${value::class.simpleName}")
+        }
+    }
+
+    override fun getObject(columnLabel: String?): Any? = data[cursor][columnLabel]
+
     override fun getInt(columnLabel: String): Int = data[cursor][columnLabel] as Int
 
-    override fun getLong(columnLabel: String): Long = data[cursor][columnLabel] as Long
-
-    //override fun getString(columnLabel: String): String = data[cursor][columnLabel] as String
+    override fun getLong(columnLabel: String): Long {
+        val value = data[cursor][columnLabel]
+        return when (value) {
+            is Long -> value
+            is Int -> value.toLong()
+            null -> throw NullPointerException("Column '$columnLabel' is null at row $cursor.")
+            else -> error("Unsupported type ${value::class.simpleName}")
+        }
+    }
 
     override fun getDate(columnLabel: String): Date = data[cursor][columnLabel] as Date
 
-    override fun getBoolean(columnLabel: String?): Boolean = data[cursor][columnLabel] as Boolean
-
-    override fun getObject(columnLabel: String?): Any? = data[cursor][columnLabel]
+    override fun getBoolean(columnLabel: String?): Boolean {
+        val value = data[cursor][columnLabel]
+        return when (value) {
+            is Boolean -> value
+            null -> throw NullPointerException("Column '$columnLabel' is null at row $cursor.")
+            else -> error("Column '$columnLabel' has unsupported type ${value::class.simpleName}")
+        }
+    }
 
     override fun getFloat(p0: Int): Float {
         TODO("Not yet implemented")
@@ -1143,9 +1084,9 @@ class FakeResultSet : ResultSet {
     }
 
     // Unused methods
-    //override fun close() {}
+    override fun close() {}
 
-    //override fun wasNull(): Boolean = false
+    override fun wasNull(): Boolean = false
 
     override fun getString(p0: Int): String {
         TODO("Not yet implemented")

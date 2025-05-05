@@ -1,22 +1,15 @@
+@file:Suppress("ktlint:standard:no-wildcard-imports")
+
 package pt.isel
 
-import java.sql.Blob
-import java.sql.CallableStatement
-import java.sql.Clob
-import java.sql.Connection
-import java.sql.DatabaseMetaData
-import java.sql.NClob
-import java.sql.PreparedStatement
-import java.sql.SQLWarning
-import java.sql.SQLXML
-import java.sql.Savepoint
-import java.sql.Statement
-import java.sql.Struct
-import java.util.Properties
+import java.sql.*
+import java.util.*
 import java.util.concurrent.Executor
 
-class FakeConnection : Connection {
-    override fun prepareStatement(sql: String?): PreparedStatement = FakePreparedStatement()
+class FakeConnection(
+    private val resultSetProvider: () -> ResultSet,
+) : Connection {
+    override fun prepareStatement(sql: String?): PreparedStatement = FakePreparedStatement(resultSetProvider)
 
     override fun prepareStatement(
         p0: String?,
@@ -231,5 +224,6 @@ class FakeConnection : Connection {
     override fun setNetworkTimeout(
         executor: java.util.concurrent.Executor?,
         milliseconds: Int,
-    ) {}
+    ) {
+    }
 }
