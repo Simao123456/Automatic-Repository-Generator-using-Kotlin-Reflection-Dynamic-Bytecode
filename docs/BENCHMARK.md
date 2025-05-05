@@ -166,6 +166,58 @@ específicas do domínio.
 
 - Carregamento correto de enums e objetos relacionados.
 
+___
+
+## ⚙️ Expansão para Dynamic utilizando bytecode
+
+A segunda parte do trabalho consistiu em substituir o mecanismo de reflexão usado no RepositoryReflect por uma abordagem baseada na geração dinâmica de bytecode utilizando a Class-File API do Java.
+
+---
+
+## 🏗️ Arquitetura da Solução Dinâmica
+**Transição de Reflexão para Bytecode:**
+
+- Eliminámos a criação reflexiva de objetos (ctor.callBy()) em favor da geração direta de bytecode
+
+**Geração de Classes Especializadas:**
+
+- Para cada entidade de domínio (ex: User, Channel), geramos dinamicamente uma classe específica (ex: RepositoryDynUser)
+
+- Estas classes estendem do RepositoryReflect e implementam o mapeamento ResultSet → Entidade de forma estática
+
+
+- Esta classe:
+    - Estende `RepositoryReflect`
+    - Tem um construtor compatível
+    - **Override** a função `mapRowFromResultSet` com código bytecode diretamente construído, sem utilizarmos reflexão para criar instâncias.
+- Utilizamos a reflexão apenas para metainformação (como tipos, anotação `@Column`, etc.), mas **não para instanciar objetos**.
+
+---
+
+## ✅ Passos Implementados
+
+1. **Criação dos Baselines de apoio à implementação do bytecode da função **buildRepositoryByteArray****.
+2. **Criação do esqueleto da classe** `RepositoryDyn<T>` com construtor compatível.
+3. **Implementação progressiva do override ao método `mapRowFromResultSet`:**
+    - Suporte a tipos primitivos, `String` e `Date`.
+    - Suporte a tipos `enum`.
+    - Suporte a associações (`1:1`) via chamadas recursivas ao `loadDynamicRepo`.
+4. **Generalização para múltiplos testes**:
+    - Atualização dos testes (`User`, `Channel`, `Message`) para parametrização com `RepositoryReflect` e `RepositoryDyn`.
+    - Suporte a modelos de domínio adicionais definidos na Parte 1.3.
+5. **Benchmarking comparativo** com todas as abordagens: manual, reflexão e dinâmica.
+
+---
+
+## 📊 Resultados de Benchmark
+
+| Implementação        | Tempo médio (`ns/op`) | Diferença relativa |
+|----------------------|------------------------|---------------------|
+| JDBC (manual)        | 1261.251 ± 30.905      | 1.0×                |
+| RepositoryDyn        | **1176.893 ± 4.402**   | **0.93× mais rápida** |
+| RepositoryReflect    | 9218.740 ± 206.643     | ~7.3× mais lenta    |
+
+---
 
 ## 📌 Conclusão
 
@@ -174,3 +226,8 @@ O `RepositoryReflect` aproxima-se de forma surpreendente do desempenho da implem
 
 - A versão otimizada é cerca de **6.5× mais lenta que o JDBC**, mas ganhou **mais de 2× de velocidade em relação à sua versão inicial.**
 - Representa um bom compromisso entre **flexibilidade** e **desempenho aceitável**.
+
+O `RepositoryDynamic` de bytecode demonstrou ser uma evolução significativa em relação à abordagem baseada em reflexão, alcançando os objetivos propostos com excelentes resultados.
+
+- Tivemos Ganhos de Performance reduzindo o overhead em ~7x comparado à solução reflexiva, aproximando-se do desempenho da implementação manual JDBC (apenas 7% mais lenta). 
+
