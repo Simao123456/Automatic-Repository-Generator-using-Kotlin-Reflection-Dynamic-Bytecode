@@ -27,11 +27,27 @@ class FakePreparedStatement : PreparedStatement {
     override fun executeQuery(p0: String?): ResultSet {
         TODO("Not yet implemented")
     }
+    private val params = mutableMapOf<Int, Any?>()
 
-    override fun setString(
-        parameterIndex: Int,
-        x: String?,
-    ) {}
+    override fun setString(parameterIndex: Int, x: String?) {
+        params[parameterIndex] = x
+    }
+
+    override fun setInt(parameterIndex: Int, x: Int) {
+        params[parameterIndex] = x
+    }
+
+    override fun setLong(parameterIndex: Int, x: Long) {
+        params[parameterIndex] = x
+    }
+
+    override fun setBoolean(parameterIndex: Int, x: Boolean) {
+        params[parameterIndex] = x
+    }
+
+    override fun setDate(parameterIndex: Int, x: Date?) {
+        params[parameterIndex] = x
+    }
 
     override fun setBytes(
         p0: Int,
@@ -362,11 +378,6 @@ class FakePreparedStatement : PreparedStatement {
         TODO("Not yet implemented")
     }
 
-    override fun setLong(
-        parameterIndex: Int,
-        x: Long,
-    ) {}
-
     override fun setFloat(
         p0: Int,
         p1: Float,
@@ -388,15 +399,6 @@ class FakePreparedStatement : PreparedStatement {
         TODO("Not yet implemented")
     }
 
-    override fun setInt(
-        parameterIndex: Int,
-        x: Int,
-    ) {}
-
-    override fun setBoolean(
-        parameterIndex: Int,
-        x: Boolean,
-    ) {}
 
     override fun setByte(
         p0: Int,
@@ -411,11 +413,6 @@ class FakePreparedStatement : PreparedStatement {
     ) {
         TODO("Not yet implemented")
     }
-
-    override fun setDate(
-        parameterIndex: Int,
-        x: Date?,
-    ) {}
 
     override fun setDate(
         p0: Int,
