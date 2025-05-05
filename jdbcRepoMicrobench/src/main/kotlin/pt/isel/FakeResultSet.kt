@@ -74,8 +74,43 @@ class FakeResultSet : ResultSet {
                 "is_read_only" to false,
                 "last_message_timestamp" to 1707722700L,
             ),
+            // Event 1 with associated Playlist and Music
+            mapOf(
+                "event.id" to "e1",
+                "event.name" to "Event 1",
+                "event.location" to "Lisbon",
+                "playlist.id" to "p1",
+                "playlist.name" to "Playlist 1",
+                "playlist.visibility" to "PUBLIC",
+                "music.id" to "m1",
+                "music.title" to "Song 1",
+                "music.artist" to "Artist 1",
+                "music.genre" to "POP"
+            ),
+            // Event 2 with different associations
+            mapOf(
+                "event.id" to "e2",
+                "event.name" to "Event 2",
+                "event.location" to "Porto",
+                "playlist.id" to "p2",
+                "playlist.name" to "Playlist 2",
+                "playlist.visibility" to "PRIVATE",
+                "music.id" to "m2",
+                "music.title" to "Song 2",
+                "music.artist" to "Artist 2",
+                "music.genre" to "ROCK"
+            )
         )
 
+
+
+
+    override fun getString(columnLabel: String): String =
+        data[cursor][columnLabel] as String
+
+    override fun getBoolean(columnLabel: String): Boolean = false // Não usado
+    override fun close() {}
+    override fun wasNull(): Boolean = false
     override fun next(): Boolean {
         cursor++
         return cursor < data.size
@@ -85,7 +120,7 @@ class FakeResultSet : ResultSet {
 
     override fun getLong(columnLabel: String): Long = data[cursor][columnLabel] as Long
 
-    override fun getString(columnLabel: String): String = data[cursor][columnLabel] as String
+    //override fun getString(columnLabel: String): String = data[cursor][columnLabel] as String
 
     override fun getDate(columnLabel: String): Date = data[cursor][columnLabel] as Date
 
@@ -1108,9 +1143,9 @@ class FakeResultSet : ResultSet {
     }
 
     // Unused methods
-    override fun close() {}
+    //override fun close() {}
 
-    override fun wasNull(): Boolean = false
+    //override fun wasNull(): Boolean = false
 
     override fun getString(p0: Int): String {
         TODO("Not yet implemented")
