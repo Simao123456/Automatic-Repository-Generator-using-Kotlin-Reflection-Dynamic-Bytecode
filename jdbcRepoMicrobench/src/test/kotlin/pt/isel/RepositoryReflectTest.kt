@@ -6,7 +6,10 @@ import kotlin.test.assertEquals
 
 class RepositoryReflectTest {
     private val repository: Repository<String, Channel> =
-        RepositoryReflect(FakeConnection(), Channel::class) // ChannelRepositoryJdbc(connection)
+        RepositoryReflect(
+            FakeConnection { FakeChannelResultSet() },
+            Channel::class,
+        ) // ChannelRepositoryJdbc(connection)
 
     @Test
     fun `getAll should return all channels`() {
