@@ -217,6 +217,13 @@ A segunda parte do trabalho consistiu em substituir o mecanismo de reflexão usa
 | RepositoryDyn        | **1176.893 ± 4.402**   | **0.93× mais rápida** |
 | RepositoryReflect    | 9218.740 ± 206.643     | ~7.3× mais lenta    |
 
+
+## 📊 Resultados de Benchmark com testes do nosso domínio
+| Implementação                                     | Tempo médio (`ns/op`)  | Diferença relativa       |
+|---------------------------------------------------|------------------------|--------------------------|
+| RepositoryDyn (GetAllEvents)                     | 1824.042 ± 23.111      | ~9.3× mais lenta que JDBC |
+| JDBC (manual) (GetAllEvents)                     | 196.700 ± 17.628       | 1.0×                     |
+| RepositoryReflect (GetAllEvents)                | 2285.204 ± 289.540     | ~11.6× mais lenta que JDBC |
 ---
 
 ## 📌 Conclusão
