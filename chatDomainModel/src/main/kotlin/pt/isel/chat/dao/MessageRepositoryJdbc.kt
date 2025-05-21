@@ -1,5 +1,6 @@
 package pt.isel.chat.dao
 
+import pt.isel.Queryable
 import pt.isel.chat.Message
 import java.sql.Connection
 import java.sql.ResultSet
@@ -55,6 +56,10 @@ class MessageRepositoryJdbc(
             stmt.setLong(1, id)
             stmt.executeUpdate()
         }
+    }
+
+    override fun findAll(): Queryable<Message> {
+        TODO("Not yet implemented")
     }
 
     private fun mapRowToMessage(rs: ResultSet): Message {

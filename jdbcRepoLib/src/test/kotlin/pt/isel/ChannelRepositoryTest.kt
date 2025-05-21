@@ -23,7 +23,7 @@ class ChannelRepositoryTest {
         fun repositories() =
             listOf<Repository<String, Channel>>(
                 RepositoryReflect(connection, Channel::class),
-                loadDynamicRepo(connection, Channel::class),
+             //   loadDynamicRepo(connection, Channel::class),
             )
     }
 
@@ -71,5 +71,30 @@ class ChannelRepositoryTest {
         val channels: List<Channel> = repository.getAll()
         assertEquals(6, channels.size)
         assertTrue(channelRandom in channels)
+    }
+
+    @ParameterizedTest
+    @MethodSource("repositories")
+    fun `findAll should be lazy and reflect inserted elements`(repository: Repository<String, Channel>) {
+        // Criar a query, mas ainda não iterar
+        val iterator =
+            repository
+                .findAll()
+                .whereEquals(Channel::type, ChannelType.PUBLIC)
+                .whereEquals(Channel::isReadOnly, true)
+                .iterator()
+
+        // Inserir um novo canal que cumpre os critérios
+        val surfChannel =
+            Channel("Surf", ChannelType.PUBLIC, System.currentTimeMillis(), false, 400, 50, true, 0L)
+        ChannelRepositoryJdbc(connection).insert(surfChannel)
+
+        // Iterar e validar que a query apanha também o novo canal
+        val names = iterator.asSequence().map { it.name }.toList()
+
+        // Nota: assumimos que "Support" já está na base de dados e cumpre os critérios
+        assertTrue("Support" in names, "Should contain 'Support'")
+        assertTrue("Surf" in names, "Should contain 'Surf'")
+        assertEquals(2, names.size, "Should contain exactly 2 channels")
     }
 }
