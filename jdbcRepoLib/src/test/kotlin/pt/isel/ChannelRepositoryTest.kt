@@ -97,4 +97,5 @@ class ChannelRepositoryTest {
         assertTrue("Surf" in names, "Should contain 'Surf'")
         assertEquals(2, names.size, "Should contain exactly 2 channels")
     }
+
 }

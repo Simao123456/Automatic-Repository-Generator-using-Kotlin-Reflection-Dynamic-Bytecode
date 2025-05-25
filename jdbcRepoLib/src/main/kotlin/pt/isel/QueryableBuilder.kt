@@ -19,13 +19,23 @@ class QueryableBuilder<T : Any>(
         prop: KProperty1<T, V>,
         value: V,
     ): Queryable<T> {
-        filters.add(getColumnName(prop) to value)
-        return this
+        val newBuilder = QueryableBuilder(this.connection,this.baseQuery,this.domainKlass,this.mapper,this.getColumnName)
+
+        newBuilder.filters.addAll(this.filters)
+        newBuilder.orderings.addAll(this.orderings)
+        newBuilder.filters.add(getColumnName(prop) to value)
+
+        return newBuilder
     }
 
     override fun <V> orderBy(prop: KProperty1<T, V>): Queryable<T> {
-        orderings.add(prop.name)
-        return this
+        val newBuilder = QueryableBuilder(this.connection,this.baseQuery,this.domainKlass,this.mapper,this.getColumnName)
+
+        newBuilder.filters.addAll(this.filters)
+        newBuilder.orderings.addAll(this.orderings)
+        newBuilder.orderings.add(prop.name)
+
+        return newBuilder
     }
 
     override fun iterator(): Iterator<T> =
