@@ -1,5 +1,6 @@
 package pt.isel.chat.dao
 
+import pt.isel.Queryable
 import pt.isel.chat.User
 import java.sql.Connection
 import java.sql.Date
@@ -72,6 +73,10 @@ class UserRepositoryJdbc(
             stmt.setLong(1, id)
             stmt.executeUpdate()
         }
+    }
+
+    override fun findAll(): Queryable<User> {
+        TODO("Not yet implemented")
     }
 
     private fun mapRowToUser(rs: ResultSet): User =
