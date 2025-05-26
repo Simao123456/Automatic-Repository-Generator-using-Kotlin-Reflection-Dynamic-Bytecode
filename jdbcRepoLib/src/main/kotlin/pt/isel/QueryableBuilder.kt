@@ -15,11 +15,8 @@ class QueryableBuilder<T : Any>(
     private val filters = mutableListOf<Pair<String, *>>()
     private val orderings = mutableListOf<String>()
 
-    override fun <V> whereEquals(
-        prop: KProperty1<T, V>,
-        value: V,
-    ): Queryable<T> {
-        val newBuilder = QueryableBuilder(this.connection,this.baseQuery,this.domainKlass,this.mapper,this.getColumnName)
+    override fun <V> whereEquals(prop: KProperty1<T, V>, value: V): Queryable<T> {
+        val newBuilder = QueryableBuilder(this.connection, this.baseQuery, this.domainKlass, this.mapper, this.getColumnName)
 
         newBuilder.filters.addAll(this.filters)
         newBuilder.orderings.addAll(this.orderings)
@@ -29,7 +26,7 @@ class QueryableBuilder<T : Any>(
     }
 
     override fun <V> orderBy(prop: KProperty1<T, V>): Queryable<T> {
-        val newBuilder = QueryableBuilder(this.connection,this.baseQuery,this.domainKlass,this.mapper,this.getColumnName)
+        val newBuilder = QueryableBuilder(this.connection, this.baseQuery, this.domainKlass, this.mapper, this.getColumnName)
 
         newBuilder.filters.addAll(this.filters)
         newBuilder.orderings.addAll(this.orderings)
