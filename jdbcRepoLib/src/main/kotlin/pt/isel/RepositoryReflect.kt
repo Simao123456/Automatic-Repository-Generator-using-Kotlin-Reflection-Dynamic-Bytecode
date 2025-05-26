@@ -1,5 +1,6 @@
 package pt.isel
 
+import QueryableBuilder
 import java.sql.Connection
 import java.sql.ResultSet
 import java.sql.Types
@@ -102,6 +103,17 @@ open class RepositoryReflect<K : Any, T : Any>(
             stmt.setObject(1, id)
             stmt.executeUpdate()
         }
+    }
+
+    override fun findAll(): Queryable<T> {
+        val tableName = getTableName() ?: throw IllegalStateException("Table name not found")
+        return QueryableBuilder(
+            connection = connection,
+            baseQuery = "SELECT * FROM $tableName",
+            domainKlass = domainKlass,
+            mapper = ::mapFromResultSet,
+            getColumnName = ::getColumnName,
+        )
     }
 
     private fun getTableName(): String? = domainKlass.findAnnotation<Table>()?.name

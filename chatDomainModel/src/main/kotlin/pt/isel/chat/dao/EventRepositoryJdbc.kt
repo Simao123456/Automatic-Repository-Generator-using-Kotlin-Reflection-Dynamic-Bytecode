@@ -1,6 +1,7 @@
 package pt.isel.chat.dao
 
 import Event
+import pt.isel.Queryable
 import pt.isel.Repository
 import pt.isel.chat.MusicGenre
 import pt.isel.chat.PlaylistVisibility
@@ -33,6 +34,10 @@ class EventRepositoryJdbc(
                 return events
             }
         }
+    }
+
+    override fun findAll(): Queryable<Event> {
+        TODO("Not yet implemented")
     }
 
     override fun getById(id: String): Event? {
