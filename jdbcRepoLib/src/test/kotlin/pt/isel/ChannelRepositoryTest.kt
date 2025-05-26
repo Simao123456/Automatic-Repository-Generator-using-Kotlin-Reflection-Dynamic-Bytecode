@@ -23,7 +23,7 @@ class ChannelRepositoryTest {
         fun repositories() =
             listOf<Repository<String, Channel>>(
                 RepositoryReflect(connection, Channel::class),
-             //   loadDynamicRepo(connection, Channel::class),
+                //   loadDynamicRepo(connection, Channel::class),
             )
     }
 
@@ -97,22 +97,23 @@ class ChannelRepositoryTest {
     @ParameterizedTest
     @MethodSource("repositories")
     fun `findAll with filter should return matching channels`(repository: Repository<String, Channel>) {
-        val result = repository
-            .findAll()
-            .whereEquals(Channel::type, ChannelType.PUBLIC)
-            .toList()
+        val result =
+            repository
+                .findAll()
+                .whereEquals(Channel::type, ChannelType.PUBLIC)
+                .toList()
 
         assertTrue(result.all { it.type == ChannelType.PUBLIC })
     }
 
-
     @ParameterizedTest
     @MethodSource("repositories")
     fun `findAll with orderBy should return sorted results`(repository: Repository<String, Channel>) {
-        val result = repository
-            .findAll()
-            .orderBy(Channel::name)
-            .toList()
+        val result =
+            repository
+                .findAll()
+                .orderBy(Channel::name)
+                .toList()
 
         assertTrue(result.zipWithNext { a, b -> a.name <= b.name }.all { it })
     }
@@ -122,14 +123,20 @@ class ChannelRepositoryTest {
     fun `findAll should reflect database changes when iterated`(repository: Repository<String, Channel>) {
         val query = repository.findAll().whereEquals(Channel::type, ChannelType.PRIVATE)
 
-        val newChannel = Channel(
-            "NewPrivate", ChannelType.PRIVATE, System.currentTimeMillis(),
-            false, 100, 10, false, 0L,
-        )
+        val newChannel =
+            Channel(
+                "NewPrivate",
+                ChannelType.PRIVATE,
+                System.currentTimeMillis(),
+                false,
+                100,
+                10,
+                false,
+                0L,
+            )
         ChannelRepositoryJdbc(connection).insert(newChannel)
 
         val result = query.toList()
         assertTrue(result.any { it.name == "NewPrivate" })
     }
-
 }
